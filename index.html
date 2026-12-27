@@ -429,53 +429,40 @@
       'use strict';
 
       // =====================================================
-      // 1. DYNAMIC APPLE TOUCH ICON GENERATOR
+      // 1. DOM ELEMENT REFERENCES
       // =====================================================
-      function generateHomeScreenIcon() {
-        try {
-          const c = document.createElement('canvas');
-          c.width = 180;
-          c.height = 180;
-          const ctx = c.getContext('2d');
+      const cameraToggleBtn = document.getElementById('camera-toggle-btn');
+      const cameraBtnIcon = document.getElementById('camera-btn-icon');
+      const wakeLockBtn = document.getElementById('wakelock-btn');
+      const wakeLockDot = document.getElementById('wakelock-dot');
+      const wakeLockText = document.getElementById('wakelock-text');
+      const soundBtn = document.getElementById('sound-btn');
+      const soundOnIcon = document.getElementById('sound-on-icon');
+      const soundOffIcon = document.getElementById('sound-off-icon');
+      const helpBtn = document.getElementById('help-btn');
 
-          ctx.fillStyle = '#0B0D10';
-          ctx.fillRect(0, 0, 180, 180);
+      const alertBanner = document.getElementById('alert-banner');
+      const alertText = document.getElementById('alert-text');
+      const alertClose = document.getElementById('alert-close');
 
-          ctx.strokeStyle = '#10B981';
-          ctx.lineWidth = 12;
-          ctx.beginPath();
-          ctx.arc(90, 96, 54, 0, Math.PI * 2);
-          ctx.stroke();
+      const cameraPanel = document.getElementById('camera-panel');
+      const cameraPreview = document.getElementById('camera-preview');
+      const recBadge = document.getElementById('rec-badge');
+      const recTimer = document.getElementById('rec-timer');
+      const flipCameraBtn = document.getElementById('flip-camera-btn');
+      const closeCameraBtn = document.getElementById('close-camera-btn');
+      const lastClipBtn = document.getElementById('last-clip-btn');
+      const autoSyncToggle = document.getElementById('auto-sync-toggle');
+      const snapshotBtn = document.getElementById('snapshot-btn');
+      const manualRecBtn = document.getElementById('manual-rec-btn');
+      const manualRecDot = document.getElementById('manual-rec-dot');
+      const manualRecLabel = document.getElementById('manual-rec-label');
 
-          ctx.beginPath();
-          ctx.moveTo(90, 96);
-          ctx.lineTo(90, 62);
-          ctx.moveTo(90, 96);
-          ctx.lineTo(116, 110);
-          ctx.strokeStyle = '#F4F6F8';
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 9;
-          ctx.stroke();
-
-          ctx.fillStyle = '#10B981';
-          ctx.fillRect(72, 24, 36, 10);
-
-          const link = document.createElement('link');
-          link.rel = 'apple-touch-icon';
-          link.href = c.toDataURL('image/png');
-          document.head.appendChild(link);
-        } catch (e) {}
-      }
-      generateHomeScreenIcon();
-
-      // =====================================================
-      // 2. DOM REFERENCES
-      // =====================================================
+      const stateDot = document.getElementById('state-dot');
+      const stateLabel = document.getElementById('state-label');
       const clockHours = document.getElementById('clock-hours');
       const clockMain = document.getElementById('clock-main');
       const clockCs = document.getElementById('clock-cs');
-      const stateDot = document.getElementById('state-dot');
-      const stateLabel = document.getElementById('state-label');
 
       const primaryBtn = document.getElementById('primary-btn');
       const primaryIconPlay = document.getElementById('primary-icon-play');
@@ -493,53 +480,57 @@
       const lapsCard = document.getElementById('laps-card');
       const lapsList = document.getElementById('laps-list');
 
-      const wakeLockBtn = document.getElementById('wakelock-btn');
-      const wakeLockDot = document.getElementById('wakelock-dot');
-      const wakeLockText = document.getElementById('wakelock-text');
-
-      const soundBtn = document.getElementById('sound-btn');
-      const soundOnIcon = document.getElementById('sound-on-icon');
-      const soundOffIcon = document.getElementById('sound-off-icon');
-
-      const helpBtn = document.getElementById('help-btn');
       const helpModal = document.getElementById('help-modal');
       const helpCloseBtn = document.getElementById('help-close-btn');
-
-      const alertBanner = document.getElementById('alert-banner');
-      const alertText = document.getElementById('alert-text');
-      const alertClose = document.getElementById('alert-close');
-
-      // Camera & Review DOM References
-      const cameraToggleBtn = document.getElementById('camera-toggle-btn');
-      const cameraBtnIcon = document.getElementById('camera-btn-icon');
-      const cameraPanel = document.getElementById('camera-panel');
-      const cameraPreview = document.getElementById('camera-preview');
-      const flipCameraBtn = document.getElementById('flip-camera-btn');
-      const closeCameraBtn = document.getElementById('close-camera-btn');
-      const autoSyncToggle = document.getElementById('auto-sync-toggle');
-      const snapshotBtn = document.getElementById('snapshot-btn');
-      const manualRecBtn = document.getElementById('manual-rec-btn');
-      const manualRecDot = document.getElementById('manual-rec-dot');
-      const manualRecLabel = document.getElementById('manual-rec-label');
-      const recBadge = document.getElementById('rec-badge');
-      const recTimer = document.getElementById('rec-timer');
-      const lastClipBtn = document.getElementById('last-clip-btn');
 
       const reviewModal = document.getElementById('review-modal');
       const reviewTitle = document.getElementById('review-title');
       const reviewCloseBtn = document.getElementById('review-close-btn');
-      const reviewDoneBtn = document.getElementById('review-done-btn');
       const reviewVideo = document.getElementById('review-video');
       const reviewImage = document.getElementById('review-image');
       const speedControls = document.getElementById('speed-controls');
       const speedBtns = document.querySelectorAll('.speed-btn');
       const reviewShareBtn = document.getElementById('review-share-btn');
+      const reviewDoneBtn = document.getElementById('review-done-btn');
 
       // =====================================================
-      // 3. ALERTS HELPER
+      // 2. DYNAMIC iOS HOME SCREEN ICON GENERATOR
       // =====================================================
-      function showAlert(msg) {
-        alertText.textContent = msg;
+      (function generateAppleTouchIcon() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 180;
+          c.height = 180;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#0B0D10';
+          ctx.fillRect(0, 0, 180, 180);
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.arc(90, 96, 52, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(90, 96);
+          ctx.lineTo(90, 62);
+          ctx.moveTo(90, 96);
+          ctx.lineTo(116, 108);
+          ctx.moveTo(74, 30);
+          ctx.lineTo(106, 30);
+          ctx.stroke();
+
+          const link = document.createElement('link');
+          link.rel = 'apple-touch-icon';
+          link.href = c.toDataURL('image/png');
+          document.head.appendChild(link);
+        } catch (e) {}
+      })();
+
+      // =====================================================
+      // 3. ALERT BANNER HELPERS
+      // =====================================================
+      function showAlert(message) {
+        alertText.textContent = message;
         alertBanner.classList.remove('hidden');
       }
 
@@ -548,90 +539,96 @@
       }
 
       // =====================================================
-      // 4. WEB AUDIO FEEDBACK
+      // 4. WEB AUDIO API (SYNTHESIZED FEEDBACK BEEPS)
       // =====================================================
-      let soundEnabled = true;
       let audioCtx = null;
+      let soundEnabled = true;
 
       function ensureAudioCtx() {
-        if (!audioCtx) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (Ctx) audioCtx = new Ctx();
-        }
-        if (audioCtx && audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
-        }
-        return audioCtx;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {}
       }
 
       function playBeep(type) {
         if (!soundEnabled) return;
         try {
-          const ctx = ensureAudioCtx();
-          if (!ctx) return;
+          ensureAudioCtx();
+          if (!audioCtx) return;
 
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(audioCtx.destination);
+          const now = audioCtx.currentTime;
 
-          const now = ctx.currentTime;
           if (type === 'start') {
             osc.type = 'sine';
             osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(780, now + 0.1);
+            osc.frequency.exponentialRampToValueAtTime(840, now + 0.1);
             gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
             osc.start(now);
-            osc.stop(now + 0.14);
+            osc.stop(now + 0.16);
           } else if (type === 'stop') {
             osc.type = 'sine';
             osc.frequency.setValueAtTime(560, now);
-            osc.frequency.exponentialRampToValueAtTime(360, now + 0.12);
+            osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
             gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
             osc.start(now);
-            osc.stop(now + 0.15);
+            osc.stop(now + 0.16);
           } else if (type === 'lap') {
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(920, now);
             gain.gain.setValueAtTime(0.1, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
             osc.start(now);
-            osc.stop(now + 0.08);
+            osc.stop(now + 0.09);
           } else if (type === 'reset') {
             osc.type = 'sine';
             osc.frequency.setValueAtTime(300, now);
-            osc.frequency.exponentialRampToValueAtTime(200, now + 0.1);
-            gain.gain.setValueAtTime(0.09, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.frequency.exponentialRampToValueAtTime(200, now + 0.12);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
             osc.start(now);
-            osc.stop(now + 0.12);
+            osc.stop(now + 0.14);
           }
         } catch (e) {}
       }
 
       // =====================================================
-      // 5. SCREEN WAKE LOCK MANAGER
+      // 5. SCREEN WAKE LOCK ENGINE (KEEP SCREEN AWAKE)
       // =====================================================
       let wakeLockSentinel = null;
-      let wakeLockManualOverride = null; // null = auto, true = force on, false = force off
+      let wakeLockManualOverride = false;
 
       function updateWakeLockUI(active) {
         if (active) {
           wakeLockDot.classList.remove('bg-slate-500');
           wakeLockDot.classList.add('bg-[#10B981]');
           wakeLockText.textContent = 'מסך דולק';
+          wakeLockBtn.classList.add('border-[#10B981]/50', 'text-[#10B981]');
+          wakeLockBtn.classList.remove('border-line', 'text-slate-300');
         } else {
           wakeLockDot.classList.add('bg-slate-500');
           wakeLockDot.classList.remove('bg-[#10B981]');
           wakeLockText.textContent = 'מסך רגיל';
+          wakeLockBtn.classList.remove('border-[#10B981]/50', 'text-[#10B981]');
+          wakeLockBtn.classList.add('border-line', 'text-slate-300');
         }
       }
 
       async function requestWakeLock() {
-        if (!('wakeLock' in navigator) || wakeLockSentinel) return;
+        if (!('wakeLock' in navigator)) return;
         try {
+          if (wakeLockSentinel) return;
           wakeLockSentinel = await navigator.wakeLock.request('screen');
           updateWakeLockUI(true);
           wakeLockSentinel.addEventListener('release', () => {
@@ -644,10 +641,7 @@
       }
 
       async function releaseWakeLock() {
-        if (!wakeLockSentinel) {
-          updateWakeLockUI(false);
-          return;
-        }
+        if (!wakeLockSentinel) return;
         try {
           await wakeLockSentinel.release();
         } catch (e) {}
@@ -656,15 +650,9 @@
       }
 
       function syncWakeLock() {
-        const shouldBeOn =
-          wakeLockManualOverride === true ||
-          (wakeLockManualOverride === null && (isRunning || isListening || isCameraOpen));
-
-        if (shouldBeOn) {
-          requestWakeLock();
-        } else {
-          releaseWakeLock();
-        }
+        const shouldStayAwake = wakeLockManualOverride || isRunning || isListening || isCameraOpen;
+        if (shouldStayAwake) requestWakeLock();
+        else releaseWakeLock();
       }
 
       document.addEventListener('visibilitychange', () => {
@@ -674,17 +662,17 @@
       });
 
       // =====================================================
-      // 6. STOPWATCH CORE ENGINE
+      // 6. STOPWATCH CORE & LAPS RENDERING
       // =====================================================
       let isRunning = false;
-      let startRef = 0;
+      let startTimestamp = 0;
       let accumulatedMs = 0;
       let rafId = null;
       let laps = [];
-      let lastLapTotalMs = 0;
+      let lastLapMs = 0;
 
       function getElapsedMs() {
-        return isRunning ? accumulatedMs + (performance.now() - startRef) : accumulatedMs;
+        return isRunning ? accumulatedMs + (performance.now() - startTimestamp) : accumulatedMs;
       }
 
       function formatParts(ms) {
@@ -697,30 +685,28 @@
         const hrs = Math.floor(totalMin / 60);
         return {
           hrs,
-          hrsStr: String(hrs).padStart(2, '0'),
-          minStr: String(min).padStart(2, '0'),
-          secStr: String(sec).padStart(2, '0'),
-          csStr: String(cs).padStart(2, '0'),
+          min: String(min).padStart(2, '0'),
+          sec: String(sec).padStart(2, '0'),
+          cs: String(cs).padStart(2, '0'),
         };
       }
 
       function formatFull(ms) {
         const p = formatParts(ms);
-        return p.hrs > 0
-          ? `${p.hrsStr}:${p.minStr}:${p.secStr}.${p.csStr}`
-          : `${p.minStr}:${p.secStr}.${p.csStr}`;
+        const hPrefix = p.hrs > 0 ? `${String(p.hrs).padStart(2, '0')}:` : '';
+        return `${hPrefix}${p.min}:${p.sec}.${p.cs}`;
       }
 
       function renderClock(ms) {
         const p = formatParts(ms);
         if (p.hrs > 0) {
-          clockHours.textContent = `${p.hrsStr}:`;
+          clockHours.textContent = `${String(p.hrs).padStart(2, '0')}:`;
           clockHours.classList.remove('hidden');
         } else {
           clockHours.classList.add('hidden');
         }
-        clockMain.textContent = `${p.minStr}:${p.secStr}`;
-        clockCs.textContent = `.${p.csStr}`;
+        clockMain.textContent = `${p.min}:${p.sec}`;
+        clockCs.textContent = `.${p.cs}`;
       }
 
       function tick() {
@@ -731,7 +717,7 @@
 
       function updateControlsUI() {
         if (isRunning) {
-          stateDot.className = 'w-2 h-2 rounded-full bg-[#10B981] rec-pulse';
+          stateDot.className = 'w-2 h-2 rounded-full bg-[#10B981] animate-pulse transition-colors';
           stateLabel.textContent = 'רץ';
 
           primaryBtn.className = 'h-12 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white font-bold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition';
@@ -742,7 +728,7 @@
           secondaryBtn.disabled = false;
           secondaryLabel.textContent = 'הקפה';
         } else if (accumulatedMs > 0) {
-          stateDot.className = 'w-2 h-2 rounded-full bg-[#F59E0B]';
+          stateDot.className = 'w-2 h-2 rounded-full bg-[#F59E0B] transition-colors';
           stateLabel.textContent = 'מושהה';
 
           primaryBtn.className = 'h-12 rounded-xl bg-[#10B981] hover:bg-[#0EA572] text-[#052E1F] font-bold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition';
@@ -753,7 +739,7 @@
           secondaryBtn.disabled = false;
           secondaryLabel.textContent = 'אפס';
         } else {
-          stateDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          stateDot.className = 'w-2 h-2 rounded-full bg-slate-500 transition-colors';
           stateLabel.textContent = 'מוכן';
 
           primaryBtn.className = 'h-12 rounded-xl bg-[#10B981] hover:bg-[#0EA572] text-[#052E1F] font-bold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition';
@@ -766,57 +752,94 @@
         }
       }
 
+      function renderLaps() {
+        if (laps.length === 0) {
+          lapsCard.classList.add('hidden');
+          lapsList.innerHTML = '';
+          return;
+        }
+        lapsCard.classList.remove('hidden');
+
+        let fastestIdx = -1;
+        let slowestIdx = -1;
+        if (laps.length >= 2) {
+          let minSplit = Infinity;
+          let maxSplit = -Infinity;
+          laps.forEach((l) => {
+            if (l.split < minSplit) { minSplit = l.split; fastestIdx = l.num; }
+            if (l.split > maxSplit) { maxSplit = l.split; slowestIdx = l.num; }
+          });
+        }
+
+        lapsList.innerHTML = [...laps].reverse().map((l) => {
+          const isFast = l.num === fastestIdx;
+          const isSlow = l.num === slowestIdx;
+          const rowClass = isFast ? 'text-[#10B981]' : isSlow ? 'text-[#EF4444]' : 'text-ink';
+          const tag = isFast
+            ? '<span class="mr-1.5 px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[#10B981] text-[10px] font-bold">מהירה</span>'
+            : isSlow
+            ? '<span class="mr-1.5 px-1.5 py-0.5 rounded bg-[#EF4444]/15 text-[#EF4444] text-[10px] font-bold">איטית</span>'
+            : '';
+          return `
+            <li class="px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm ${rowClass}">
+              <div class="flex items-center font-semibold">
+                <span>#${l.num}</span>${tag}
+              </div>
+              <span dir="ltr" class="font-mono tabular-nums-strict font-semibold">${formatFull(l.split)}</span>
+              <span dir="ltr" class="font-mono tabular-nums-strict text-slate-400">${formatFull(l.total)}</span>
+            </li>
+          `;
+        }).join('');
+      }
+
       function startTimer() {
         if (isRunning) return;
         ensureAudioCtx();
         isRunning = true;
-        startRef = performance.now();
+        startTimestamp = performance.now();
         playBeep('start');
         updateControlsUI();
         syncWakeLock();
+        rafId = requestAnimationFrame(tick);
+
+        // Auto-start video recording if camera is open & sync is checked
         if (isCameraOpen && autoSyncToggle.checked && !isRecording) {
           startRecording();
         }
-        rafId = requestAnimationFrame(tick);
       }
 
       function stopTimer() {
         if (!isRunning) return;
-        accumulatedMs += performance.now() - startRef;
+        accumulatedMs += performance.now() - startTimestamp;
         isRunning = false;
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
+        if (rafId) cancelAnimationFrame(rafId);
         renderClock(accumulatedMs);
         playBeep('stop');
         updateControlsUI();
+        syncWakeLock();
+
+        // Auto-stop video recording if synced
         if (isRecording && autoSyncToggle.checked) {
           stopRecording();
         }
-        syncWakeLock();
       }
 
       function recordLap() {
         if (!isRunning) return;
-        const totalMs = getElapsedMs();
-        const splitMs = totalMs - lastLapTotalMs;
-        lastLapTotalMs = totalMs;
-
-        laps.push({
-          num: laps.length + 1,
-          splitMs,
-          totalMs,
-        });
-
+        const total = getElapsedMs();
+        const split = total - lastLapMs;
+        lastLapMs = total;
+        laps.push({ num: laps.length + 1, split, total });
         playBeep('lap');
         renderLaps();
       }
 
       function resetTimer() {
-        if (isRunning) stopTimer();
+        if (rafId) cancelAnimationFrame(rafId);
+        isRunning = false;
+        startTimestamp = 0;
         accumulatedMs = 0;
-        lastLapTotalMs = 0;
+        lastLapMs = 0;
         laps = [];
         playBeep('reset');
         renderClock(0);
@@ -825,83 +848,48 @@
         syncWakeLock();
       }
 
-      function renderLaps() {
-        if (laps.length === 0) {
-          lapsCard.classList.add('hidden');
-          lapsList.innerHTML = '';
-          return;
-        }
-
-        lapsCard.classList.remove('hidden');
-
-        let fastestNum = -1;
-        let slowestNum = -1;
-        if (laps.length >= 2) {
-          let minSplit = Infinity;
-          let maxSplit = -Infinity;
-          for (const l of laps) {
-            if (l.splitMs < minSplit) {
-              minSplit = l.splitMs;
-              fastestNum = l.num;
-            }
-            if (l.splitMs > maxSplit) {
-              maxSplit = l.splitMs;
-              slowestNum = l.num;
-            }
-          }
-        }
-
-        lapsList.innerHTML = [...laps]
-          .reverse()
-          .map((l) => {
-            const isFast = l.num === fastestNum;
-            const isSlow = l.num === slowestNum;
-            const rowCls = isFast
-              ? 'text-[#10B981] bg-[#10B981]/5'
-              : isSlow
-                ? 'text-[#EF4444] bg-[#EF4444]/5'
-                : 'text-slate-200';
-            const tag = isFast
-              ? '<span class="mr-1.5 px-1.5 py-0.5 rounded bg-[#10B981]/20 text-[#10B981] text-[10px] font-bold">המהירה</span>'
-              : isSlow
-                ? '<span class="mr-1.5 px-1.5 py-0.5 rounded bg-[#EF4444]/20 text-[#EF4444] text-[10px] font-bold">האיטית</span>'
-                : '';
-
-            return `
-              <li class="px-4 py-2.5 flex items-center justify-between text-xs ${rowCls}">
-                <div class="flex items-center font-semibold">
-                  <span>הקפה ${l.num}</span>
-                  ${tag}
-                </div>
-                <span dir="ltr" class="font-mono tabular-nums-strict font-bold">${formatFull(l.splitMs)}</span>
-                <span dir="ltr" class="font-mono tabular-nums-strict text-slate-400">${formatFull(l.totalMs)}</span>
-              </li>
-            `;
-          })
-          .join('');
-      }
-
       // =====================================================
-      // 7. VOICE CONTROL ENGINE (iOS-OPTIMIZED)
+      // 7. VOICE CONTROL ENGINE (iOS-OPTIMIZED + FAR-FIELD)
       // =====================================================
       let isListening = false;
       let recognition = null;
       let restartTimer = null;
+      let watchdogTimer = null;
       let badgeTimer = null;
 
-      // Track processed words per SpeechRecognition result index
-      const processedWordsByIndex = new Map();
+      // Track the last word position that actually triggered a command per result index.
+      // This allows in-place interim rewrites (common when speaking from a distance)
+      // while preventing earlier words in the same utterance from re-triggering.
+      const lastTriggeredPosByIndex = new Map();
 
-      // 650ms cooldown per exact same command to prevent double-triggering
+      // Per-command cooldown to prevent double-triggering
       const lastTriggerByCmd = { start: 0, stop: 0, lap: 0, reset: 0, camera: 0 };
-      const CMD_COOLDOWN_MS = 650;
+      const CMD_COOLDOWN_MS = {
+        start: 650,
+        stop: 650,
+        lap: 1200,
+        reset: 800,
+        camera: 1200,
+      };
 
+      // Expanded with common distant-speech & room-reverb Hebrew misrecognitions
       const COMMANDS = {
-        start: ['התחל', 'תתחיל', 'התחלה', 'הפעל', 'תפעיל', 'צא', 'קדימה', 'המשך', 'תמשיך', 'רוץ', 'start', 'go', 'resume', 'play'],
-        stop: ['עצור', 'תעצור', 'עצירה', 'סטופ', 'הפסק', 'תפסיק', 'השהה', 'stop', 'pause'],
-        lap: ['הקפה', 'סיבוב', 'לאפ', 'לפ', 'שמור', 'סמן', 'lap', 'split'],
-        reset: ['אפס', 'תאפס', 'איפוס', 'מחדש', 'נקה', 'reset', 'clear'],
-        camera: ['מצלמה', 'סלפי', 'camera'],
+        start: [
+          'התחל', 'תתחיל', 'אתחיל', 'אתחל', 'התחיל', 'התחלה', 'הטל',
+          'הפעל', 'תפעיל', 'צא', 'קדימה', 'המשך', 'תמשיך', 'רוץ',
+          'סטארט', 'start', 'go', 'resume', 'play',
+        ],
+        stop: [
+          'עצור', 'תעצור', 'אצור', 'עצירה', 'עזור', 'תעזור', 'אסור', 'עצוב',
+          'סטופ', 'טופ', 'הפסק', 'תפסיק', 'השהה', 'די', 'stop', 'pause',
+        ],
+        lap: [
+          'הקפה', 'קפה', 'הקפצה', 'סיבוב', 'לאפ', 'לפ', 'שמור', 'סמן', 'lap', 'split',
+        ],
+        reset: [
+          'אפס', 'תאפס', 'איפוס', 'הפס', 'אפז', 'מחדש', 'נקה', 'ריסט', 'reset', 'clear',
+        ],
+        camera: ['מצלמה', 'צלם', 'סלפי', 'camera'],
       };
 
       function normalizeSpeech(raw) {
@@ -928,7 +916,7 @@
 
       function executeCommand(cmd) {
         const now = Date.now();
-        if (now - lastTriggerByCmd[cmd] < CMD_COOLDOWN_MS) return false;
+        if (now - lastTriggerByCmd[cmd] < (CMD_COOLDOWN_MS[cmd] || 700)) return false;
 
         if (cmd === 'start' && !isRunning) {
           startTimer();
@@ -959,15 +947,27 @@
         return false;
       }
 
-      function matchAndRunText(chunkText) {
-        if (!chunkText) return;
-        for (const [cmd, words] of Object.entries(COMMANDS)) {
-          for (const w of words) {
-            if (chunkText.includes(w)) {
-              if (executeCommand(cmd)) return;
+      function findCommandForWord(word) {
+        for (const [cmd, keywords] of Object.entries(COMMANDS)) {
+          for (const k of keywords) {
+            if (word === k || (k.length >= 4 && word.includes(k))) {
+              return cmd;
             }
           }
         }
+        return null;
+      }
+
+      function resetWatchdog() {
+        clearTimeout(watchdogTimer);
+        if (!isListening || !recognition) return;
+        // Gently recycle recognition if iOS goes silently deaf during long quiet periods
+        watchdogTimer = setTimeout(() => {
+          if (!isListening || !recognition) return;
+          try {
+            recognition.stop();
+          } catch (e) {}
+        }, 25000);
       }
 
       function updateMicUI(active) {
@@ -1003,34 +1003,51 @@
         rec.lang = 'he-IL';
         rec.continuous = true;
         rec.interimResults = true;
-        rec.maxAlternatives = 1;
+        // Inspect top 5 hypotheses to catch softer / distant speech
+        rec.maxAlternatives = 5;
 
         rec.onstart = () => {
           hideAlert();
-          processedWordsByIndex.clear();
+          lastTriggeredPosByIndex.clear();
           updateMicUI(true);
+          resetWatchdog();
+        };
+
+        rec.onsoundstart = () => {
+          resetWatchdog();
+          if (isListening && transcriptLine.textContent.startsWith('אמור')) {
+            transcriptLine.textContent = 'קולט צליל...';
+          }
         };
 
         rec.onresult = (event) => {
+          resetWatchdog();
           for (let i = event.resultIndex; i < event.results.length; i++) {
-            const raw = event.results[i][0].transcript;
-            const norm = normalizeSpeech(raw);
-            if (!norm) continue;
+            const result = event.results[i];
+            const primaryRaw = result[0]?.transcript?.trim();
+            if (primaryRaw) {
+              transcriptLine.textContent = `"${primaryRaw}"`;
+            }
 
-            transcriptLine.textContent = `"${raw.trim()}"`;
+            const lastPos = lastTriggeredPosByIndex.has(i) ? lastTriggeredPosByIndex.get(i) : -1;
+            let triggered = false;
 
-            const words = norm.split(' ');
-            const prevCount = processedWordsByIndex.get(i) || 0;
+            // Check all alternatives returned by the speech engine
+            for (let alt = 0; alt < result.length && !triggered; alt++) {
+              const norm = normalizeSpeech(result[alt].transcript || '');
+              if (!norm) continue;
 
-            // Only evaluate newly added words in this utterance
-            if (words.length > prevCount) {
-              const newChunk = words.slice(prevCount).join(' ');
-              processedWordsByIndex.set(i, words.length);
-              matchAndRunText(newChunk);
-            } else if (event.results[i].isFinal) {
-              // Final fallback in case iOS rewrote the last word
-              const lastWord = words[words.length - 1];
-              matchAndRunText(lastWord);
+              const words = norm.split(' ');
+              const startIdx = Math.max(0, lastPos + 1);
+
+              for (let wIdx = startIdx; wIdx < words.length; wIdx++) {
+                const cmd = findCommandForWord(words[wIdx]);
+                if (cmd && executeCommand(cmd)) {
+                  lastTriggeredPosByIndex.set(i, wIdx);
+                  triggered = true;
+                  break;
+                }
+              }
             }
           }
         };
@@ -1038,11 +1055,13 @@
         rec.onerror = (event) => {
           if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
             isListening = false;
+            clearTimeout(watchdogTimer);
             updateMicUI(false);
             syncWakeLock();
             showAlert('הגישה למיקרופון נדחתה. אשר גישה למיקרופון בהגדרות הדפדפן ונסה שוב.');
           } else if (event.error === 'audio-capture') {
             isListening = false;
+            clearTimeout(watchdogTimer);
             updateMicUI(false);
             syncWakeLock();
             showAlert('לא נמצא מיקרופון זמין במכשיר.');
@@ -1051,6 +1070,7 @@
         };
 
         rec.onend = () => {
+          clearTimeout(watchdogTimer);
           if (isListening) {
             clearTimeout(restartTimer);
             restartTimer = setTimeout(() => {
@@ -1058,7 +1078,7 @@
               try {
                 rec.start();
               } catch (e) {}
-            }, 250);
+            }, 220);
           } else {
             updateMicUI(false);
           }
@@ -1077,6 +1097,7 @@
         if (isListening) {
           isListening = false;
           clearTimeout(restartTimer);
+          clearTimeout(watchdogTimer);
           try {
             recognition.stop();
           } catch (e) {}
