@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>סטופר קולי</title>
+
+  <!-- iOS & Mobile PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="סטופר קולי" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0B0D10" />
+
+  <!-- Minimalist Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230B0D10'/%3E%3Ccircle cx='32' cy='35' r='19' fill='none' stroke='%23F4F6F8' stroke-width='3.5'/%3E%3Cline x1='32' y1='35' x2='32' y2='22' stroke='%2310B981' stroke-width='3.5' stroke-linecap='round'/%3E%3Cline x1='26' y1='11' x2='38' y2='11' stroke='%23F4F6F8' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Heebo (Hebrew UI) & JetBrains Mono (Tabular Numerals) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Heebo', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            base: '#0B0D10',
+            surface: '#14181F',
+            surfaceAlt: '#1C222B',
+            line: '#262E3A',
+            ink: '#F4F6F8',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Prevent bounce scroll and enforce crisp 100dvh app shell */
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      background-color: #0B0D10;
+      color: #F4F6F8;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Safe Area Insets for iPhone Notch & Home Indicator */
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+
+    /* Strict tabular numerals so high-speed digits never jitter */
+    .tabular-nums-strict {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Subtle tactical pulse for active mic recording dot */
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.82); }
+    }
+    .rec-pulse {
+      animation: recPulse 1.2s ease-in-out infinite;
+    }
+
+    /* Custom subtle dark scrollbar for laps list */
+    .laps-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .laps-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .laps-scroll::-webkit-scrollbar-thumb {
+      background: #262E3A;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-base text-ink font-sans antialiased overflow-hidden flex flex-col h-[100dvh]">
+
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="safe-top px-4 pb-3 bg-base border-b border-line shrink-0">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <!-- App Title -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 text-[#10B981]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-ink truncate">סטופר קולי</h1>
+      </div>
+
+      <!-- Header Utility Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Wake Lock Status Pill (Manual Toggle) -->
+        <button id="wakelock-btn" type="button" aria-label="מצב השארת מסך דולק"
+                class="h-9 px-2.5 rounded-lg bg-surface hover:bg-surfaceAlt border border-line text-xs font-medium text-slate-300 flex items-center gap-1.5 transition-colors active:scale-95">
+          <span id="wakelock-dot" class="w-2 h-2 rounded-full bg-slate-500 transition-colors"></span>
+          <span id="wakelock-text">נעילת מסך רגילה</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="sound-btn" type="button" aria-label="הפעל או השתק צליל"
+                class="w-9 h-9 rounded-lg bg-surface hover:bg-surfaceAlt border border-line flex items-center justify-center text-ink transition-colors active:scale-95">
+          <svg id="sound-on-icon" class="w-4 h-4 text-[#10B981]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="sound-off-icon" class="w-4 h-4 text-slate-500 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+
+        <!-- Commands Help ("?") Button -->
+        <button id="help-btn" type="button" aria-label="רשימת פקודות קוליות"
+                class="w-9 h-9 rounded-lg bg-surface hover:bg-surfaceAlt border border-line flex items-center justify-center text-slate-300 hover:text-ink font-bold text-sm transition-colors active:scale-95">
+          ?
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== ERROR / iOS STANDALONE BANNER ==================== -->
+  <div id="alert-banner" class="hidden px-4 pt-3 shrink-0">
+    <div class="max-w-lg mx-auto rounded-xl bg-[#1C1214] border border-[#EF4444]/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm text-red-200">
+      <svg class="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+      <p id="alert-text" class="flex-1 leading-relaxed"></p>
+      <button id="alert-close" type="button" class="text-red-300 hover:text-white p-0.5">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 flex flex-col max-w-lg w-full mx-auto px-4 pt-4 pb-3 min-h-0 gap-3.5">
+
+    <!-- Center Instrument Panel -->
+    <section class="rounded-2xl bg-surface border border-line px-4 py-5 sm:py-6 flex flex-col items-center gap-4 shrink-0">
+      <!-- State & Command Confirmation Row -->
+      <div class="w-full flex items-center justify-between h-6">
+        <div id="timer-state-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-surfaceAlt border border-line text-xs font-semibold text-slate-400">
+          <span id="timer-state-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          <span id="timer-state-label">מוכן</span>
+        </div>
+
+        <div id="cmd-badge" class="opacity-0 scale-95 transition-all duration-200 pointer-events-none inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-bold text-[#10B981]">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span id="cmd-badge-text">בוצע</span>
+        </div>
+      </div>
+
+      <!-- Huge Crisp Tabular Stopwatch Readout -->
+      <div dir="ltr" id="time-display"
+           class="font-mono tabular-nums-strict text-[3.4rem] sm:text-7xl font-bold tracking-tight leading-none text-ink py-1">
+        00:00<span class="text-slate-400 text-3xl sm:text-5xl font-medium">.00</span>
+      </div>
+
+      <!-- Live Voice Transcript Pill -->
+      <div class="w-full rounded-xl bg-base border border-line px-3 py-2 flex items-center gap-2 min-h-[38px]">
+        <span id="live-mic-dot" class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
+        <p id="transcript-text" class="text-xs sm:text-sm text-slate-400 truncate flex-1">
+          האזנה קולית כבויה
+        </p>
+      </div>
+
+      <!-- Large Mic Toggle Button -->
+      <button id="mic-toggle-btn" type="button"
+              class="w-full py-3.5 px-4 rounded-xl bg-surfaceAlt hover:bg-[#232A35] border border-line text-ink font-bold text-base flex items-center justify-center gap-2.5 transition-all active:scale-[0.98]">
+        <svg id="mic-svg" class="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+        </svg>
+        <span id="mic-btn-label">הפעל האזנה קולית</span>
+      </button>
+    </section>
+
+    <!-- Scrollable Laps Container -->
+    <section id="laps-panel" class="hidden flex-1 min-h-0 rounded-2xl bg-surface border border-line flex flex-col overflow-hidden">
+      <div class="grid grid-cols-12 items-center px-4 py-2.5 bg-surfaceAlt/60 border-b border-line text-xs font-semibold text-slate-400 shrink-0">
+        <div class="col-span-4">הקפה (<span id="laps-count">0</span>)</div>
+        <div class="col-span-4 text-center">זמן הקפה</div>
+        <div class="col-span-4 text-left">זמן כולל</div>
+      </div>
+      <ul id="laps-list" class="flex-1 overflow-y-auto laps-scroll divide-y divide-line/70 px-2 py-1">
+        <!-- Populated dynamically -->
+      </ul>
+    </section>
+
+  </main>
+
+  <!-- ==================== BOTTOM FIXED TACTILE CONTROLS ==================== -->
+  <footer class="safe-bottom px-4 pt-2.5 bg-base border-t border-line shrink-0">
+    <div class="max-w-lg mx-auto grid grid-cols-2 gap-3">
+      <!-- Primary Start / Stop Button -->
+      <button id="primary-btn" type="button"
+              class="h-14 rounded-xl font-bold text-lg bg-[#10B981] hover:bg-[#0EA572] text-[#052E1F] flex items-center justify-center gap-2 transition-transform active:scale-[0.97]">
+        <svg id="primary-play-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+        <svg id="primary-stop-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+        </svg>
+        <span id="primary-btn-text">התחל</span>
+      </button>
+
+      <!-- Secondary Lap / Reset Button -->
+      <button id="secondary-btn" type="button" disabled
+              class="h-14 rounded-xl font-bold text-lg bg-surfaceAlt hover:bg-[#232A35] border border-line text-ink flex items-center justify-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100">
+        <span id="secondary-btn-text">הקפה</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ==================== VOICE COMMANDS CHEAT SHEET MODAL ==================== -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface border-t sm:border border-line p-5 safe-bottom flex flex-col gap-4 max-h-[85dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-ink">פקודות קוליות נתמכות</h2>
+        <button id="help-close-btn" type="button" class="w-8 h-8 rounded-lg bg-surfaceAlt border border-line flex items-center justify-center text-slate-300 hover:text-ink">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2.5 text-sm">
+        <div class="rounded-xl bg-base border border-line p-3">
+          <div class="flex items-center gap-2 font-bold text-[#10B981] mb-1">
+            <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <span>התחלה / המשך</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed">התחל, תתחיל, הפעל, תפעיל, צא, קדימה, המשך, start, go, resume</p>
+        </div>
+
+        <div class="rounded-xl bg-base border border-line p-3">
+          <div class="flex items-center gap-2 font-bold text-[#EF4444] mb-1">
+            <span class="w-2 h-2 rounded-full bg-[#EF4444]"></span>
+            <span>עצירה / השהייה</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed">עצור, תעצור, הפסק, תפסיק, השהה, סטופ, stop, pause</p>
+        </div>
+
+        <div class="rounded-xl bg-base border border-line p-3">
+          <div class="flex items-center gap-2 font-bold text-[#F59E0B] mb-1">
+            <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+            <span>הקפה (Lap)</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed">הקפה, סיבוב, סמן, פצל, lap, split</p>
+        </div>
+
+        <div class="rounded-xl bg-base border border-line p-3">
+          <div class="flex items-center gap-2 font-bold text-slate-200 mb-1">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span>איפוס</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed">אפס, תאפס, איפוס, מחדש, נקה, reset, clear</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-400 leading-relaxed">
+        טיפ ל-iPhone: אם המיקרופון נחסם כשפותחים מאייקון מסך הבית, פתח את הכתובת ישירות בדפדפן Safari.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================
+      // 1. DYNAMIC APPLE TOUCH ICON (Offscreen Canvas PNG)
+      // =====================================================
+      function generateAppleTouchIcon() {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          // Matte charcoal background
+          ctx.fillStyle = '#0B0D10';
+          ctx.fillRect(0, 0, 180, 180);
+
+          // Subtle inner surface circle
+          ctx.beginPath();
+          ctx.arc(90, 98, 54, 0, Math.PI * 2);
+          ctx.fillStyle = '#14181F';
+          ctx.fill();
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#F4F6F8';
+          ctx.stroke();
+
+          // Top crown button
+          ctx.beginPath();
+          ctx.moveTo(74, 30);
+          ctx.lineTo(106, 30);
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#F4F6F8';
+          ctx.stroke();
+
+          // Crown stem
+          ctx.beginPath();
+          ctx.moveTo(90, 30);
+          ctx.lineTo(90, 44);
+          ctx.lineWidth = 7;
+          ctx.stroke();
+
+          // Emerald hand
+          ctx.beginPath();
+          ctx.moveTo(90, 98);
+          ctx.lineTo(90, 62);
+          ctx.lineWidth = 7;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#10B981';
+          ctx.stroke();
+
+          // Center pivot dot
+          ctx.beginPath();
+          ctx.arc(90, 98, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#10B981';
+          ctx.fill();
+
+          const link = document.createElement('link');
+          link.rel = 'apple-touch-icon';
+          link.href = canvas.toDataURL('image/png');
+          document.head.appendChild(link);
+        } catch (e) {
+          // Non-critical if canvas fails
+        }
+      }
+      generateAppleTouchIcon();
+
+      // =====================================================
+      // 2. DOM REFERENCES
+      // =====================================================
+      const timeDisplay = document.getElementById('time-display');
+      const timerStatePill = document.getElementById('timer-state-pill');
+      const timerStateDot = document.getElementById('timer-state-dot');
+      const timerStateLabel = document.getElementById('timer-state-label');
+      const cmdBadge = document.getElementById('cmd-badge');
+      const cmdBadgeText = document.getElementById('cmd-badge-text');
+
+      const primaryBtn = document.getElementById('primary-btn');
+      const primaryBtnText = document.getElementById('primary-btn-text');
+      const primaryPlayIcon = document.getElementById('primary-play-icon');
+      const primaryStopIcon = document.getElementById('primary-stop-icon');
+      const secondaryBtn = document.getElementById('secondary-btn');
+      const secondaryBtnText = document.getElementById('secondary-btn-text');
+
+      const micToggleBtn = document.getElementById('mic-toggle-btn');
+      const micBtnLabel = document.getElementById('mic-btn-label');
+      const micSvg = document.getElementById('mic-svg');
+      const liveMicDot = document.getElementById('live-mic-dot');
+      const transcriptText = document.getElementById('transcript-text');
+
+      const lapsPanel = document.getElementById('laps-panel');
+      const lapsCount = document.getElementById('laps-count');
+      const lapsList = document.getElementById('laps-list');
+
+      const wakelockBtn = document.getElementById('wakelock-btn');
+      const wakelockDot = document.getElementById('wakelock-dot');
+      const wakelockText = document.getElementById('wakelock-text');
+
+      const soundBtn = document.getElementById('sound-btn');
+      const soundOnIcon = document.getElementById('sound-on-icon');
+      const soundOffIcon = document.getElementById('sound-off-icon');
+
+      const helpBtn = document.getElementById('help-btn');
+      const helpModal = document.getElementById('help-modal');
+      const helpCloseBtn = document.getElementById('help-close-btn');
+
+      const alertBanner = document.getElementById('alert-banner');
+      const alertText = document.getElementById('alert-text');
+      const alertClose = document.getElementById('alert-close');
+
+      // =====================================================
+      // 3. AUDIO FEEDBACK ENGINE (Web Audio API, iOS Safe)
+      // =====================================================
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      function unlockAudioContext() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      // Unlock AudioContext on first touch/click for iOS Safari
+      window.addEventListener('touchstart', unlockAudioContext, { once: true, passive: true });
+      window.addEventListener('click', unlockAudioContext, { once: true });
+
+      function playBeep(type) {
+        if (!soundEnabled) return;
+        unlockAudioContext();
+        if (!audioCtx) return;
+
+        try {
+          const now = audioCtx.currentTime;
+
+          if (type === 'start') {
+            // High crisp single beep
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, now);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          } else if (type === 'stop') {
+            // Double descending beep
+            [0, 0.11].forEach((offset, idx) => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(idx === 0 ? 660 : 440, now + offset);
+              gain.gain.setValueAtTime(0.13, now + offset);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(now + offset);
+              osc.stop(now + offset + 0.1);
+            });
+          } else if (type === 'lap') {
+            // Short tactile tick
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1046.5, now);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+          } else if (type === 'reset') {
+            // Low confirmation beep
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(260, now);
+            gain.gain.setValueAtTime(0.13, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          }
+        } catch (e) {}
+      }
+
+      // =====================================================
+      // 4. SCREEN WAKE LOCK API
+      // =====================================================
+      let wakeLockSentinel = null;
+      let wakeLockManualOverride = null; // null = auto, true = force on, false = force off
+
+      function updateWakeLockUI() {
+        const active = wakeLockSentinel !== null;
+        if (active) {
+          wakelockDot.className = 'w-2 h-2 rounded-full bg-[#10B981] transition-colors';
+          wakelockText.textContent = 'מסך דולק';
+          wakelockBtn.classList.add('border-[#10B981]/40', 'text-[#10B981]');
+          wakelockBtn.classList.remove('border-line', 'text-slate-300');
+        } else {
+          wakelockDot.className = 'w-2 h-2 rounded-full bg-slate-500 transition-colors';
+          wakelockText.textContent = 'נעילת מסך רגילה';
+          wakelockBtn.classList.remove('border-[#10B981]/40', 'text-[#10B981]');
+          wakelockBtn.classList.add('border-line', 'text-slate-300');
+        }
+      }
+
+      async function requestWakeLock() {
+        if (!('wakeLock' in navigator)) return;
+        if (wakeLockSentinel) return;
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+            updateWakeLockUI();
+          });
+          updateWakeLockUI();
+        } catch (e) {
+          wakeLockSentinel = null;
+          updateWakeLockUI();
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (!wakeLockSentinel) return;
+        try {
+          await wakeLockSentinel.release();
+        } catch (e) {}
+        wakeLockSentinel = null;
+        updateWakeLockUI();
+      }
+
+      function syncWakeLock() {
+        const shouldBeOn =
+          wakeLockManualOverride === true ||
+          (wakeLockManualOverride === null && (isRunning || isListening));
+
+        if (shouldBeOn) {
+          requestWakeLock();
+        } else {
+          releaseWakeLock();
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          syncWakeLock();
+        }
+      });
+
+      wakelockBtn.addEventListener('click', () => {
+        if (!('wakeLock' in navigator)) {
+          showAlert('הדפדפן אינו תומך בהשארת מסך דולק (Wake Lock API).');
+          return;
+        }
+        if (wakeLockSentinel) {
+          wakeLockManualOverride = false;
+          releaseWakeLock();
+        } else {
+          wakeLockManualOverride = true;
+          requestWakeLock();
+        }
+      });
+
+      // =====================================================
+      // 5. CORE STOPWATCH ENGINE (performance.now)
+      // =====================================================
+      let isRunning = false;
+      let startRef = 0;
+      let accumulatedMs = 0;
+      let rafId = null;
+      let laps = [];
+
+      function getElapsedMs() {
+        return isRunning ? accumulatedMs + (performance.now() - startRef) : accumulatedMs;
+      }
+
+      function formatParts(ms) {
+        const totalCs = Math.floor(ms / 10);
+        const cs = totalCs % 100;
+        const totalSec = Math.floor(totalCs / 100);
+        const sec = totalSec % 60;
+        const totalMin = Math.floor(totalSec / 60);
+        const min = totalMin % 60;
+        const hrs = Math.floor(totalMin / 60);
+
+        const pad = (n) => String(n).padStart(2, '0');
+        const main = hrs > 0 ? `${pad(hrs)}:${pad(min)}:${pad(sec)}` : `${pad(min)}:${pad(sec)}`;
+        return { main, cs: `.${pad(cs)}` };
+      }
+
+      function formatFull(ms) {
+        const p = formatParts(ms);
+        return `${p.main}${p.cs}`;
+      }
+
+      function renderClock(ms) {
+        const { main, cs } = formatParts(ms);
+        timeDisplay.innerHTML = `${main}<span class="text-slate-400 text-3xl sm:text-5xl font-medium">${cs}</span>`;
+      }
+
+      function tick() {
+        if (!isRunning) return;
+        renderClock(getElapsedMs());
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function updateControlsUI() {
+        const elapsed = getElapsedMs();
+
+        if (isRunning) {
+          timerStatePill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-semibold text-[#10B981]';
+          timerStateDot.className = 'w-1.5 h-1.5 rounded-full bg-[#10B981] rec-pulse';
+          timerStateLabel.textContent = 'פועל';
+
+          primaryBtn.className = 'h-14 rounded-xl font-bold text-lg bg-[#EF4444] hover:bg-[#DC2626] text-white flex items-center justify-center gap-2 transition-transform active:scale-[0.97]';
+          primaryBtnText.textContent = 'עצור';
+          primaryPlayIcon.classList.add('hidden');
+          primaryStopIcon.classList.remove('hidden');
+
+          secondaryBtn.disabled = false;
+          secondaryBtnText.textContent = 'הקפה';
+          secondaryBtn.className = 'h-14 rounded-xl font-bold text-lg bg-surfaceAlt hover:bg-[#232A35] border border-[#F59E0B]/40 text-[#F59E0B] flex items-center justify-center gap-2 transition-transform active:scale-[0.97]';
+        } else if (elapsed > 0) {
+          timerStatePill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-xs font-semibold text-[#F59E0B]';
+          timerStateDot.className = 'w-1.5 h-1.5 rounded-full bg-[#F59E0B]';
+          timerStateLabel.textContent = 'מושהה';
+
+          primaryBtn.className = 'h-14 rounded-xl font-bold text-lg bg-[#10B981] hover:bg-[#0EA572] text-[#052E1F] flex items-center justify-center gap-2 transition-transform active:scale-[0.97]';
+          primaryBtnText.textContent = 'המשך';
+          primaryPlayIcon.classList.remove('hidden');
+          primaryStopIcon.classList.add('hidden');
+
+          secondaryBtn.disabled = false;
+          secondaryBtnText.textContent = 'איפוס';
+          secondaryBtn.className = 'h-14 rounded-xl font-bold text-lg bg-surfaceAlt hover:bg-[#232A35] border border-line text-slate-200 flex items-center justify-center gap-2 transition-transform active:scale-[0.97]';
+        } else {
+          timerStatePill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-surfaceAlt border border-line text-xs font-semibold text-slate-400';
+          timerStateDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+          timerStateLabel.textContent = 'מוכן';
+
+          primaryBtn.className = 'h-14 rounded-xl font-bold text-lg bg-[#10B981] hover:bg-[#0EA572] text-[#052E1F] flex items-center justify-center gap-2 transition-transform active:scale-[0.97]';
+          primaryBtnText.textContent = 'התחל';
+          primaryPlayIcon.classList.remove('hidden');
+          primaryStopIcon.classList.add('hidden');
+
+          secondaryBtn.disabled = true;
+          secondaryBtnText.textContent = 'הקפה';
+          secondaryBtn.className = 'h-14 rounded-xl font-bold text-lg bg-surfaceAlt border border-line text-slate-400 flex items-center justify-center gap-2 disabled:opacity-40';
+        }
+      }
+
+      function startTimer() {
+        if (isRunning) return;
+        isRunning = true;
+        startRef = performance.now();
+        playBeep('start');
+        updateControlsUI();
+        syncWakeLock();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function stopTimer() {
+        if (!isRunning) return;
+        accumulatedMs += performance.now() - startRef;
+        isRunning = false;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        renderClock(accumulatedMs);
+        playBeep('stop');
+        updateControlsUI();
+        syncWakeLock();
+      }
+
+      function recordLap() {
+        const totalMs = getElapsedMs();
+        if (totalMs <= 0) return;
+        const prevTotal = laps.length > 0 ? laps[laps.length - 1].totalMs : 0;
+        laps.push({
+          number: laps.length + 1,
+          splitMs: totalMs - prevTotal,
+          totalMs,
+        });
+        playBeep('lap');
+        renderLaps();
+      }
+
+      function resetTimer() {
+        if (!isRunning && accumulatedMs === 0 && laps.length === 0) return;
+        isRunning = false;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        accumulatedMs = 0;
+        startRef = 0;
+        laps = [];
+        renderClock(0);
+        renderLaps();
+        playBeep('reset');
+        updateControlsUI();
+        syncWakeLock();
+      }
+
+      function renderLaps() {
+        if (laps.length === 0) {
+          lapsPanel.classList.add('hidden');
+          lapsList.innerHTML = '';
+          lapsCount.textContent = '0';
+          return;
+        }
+
+        lapsPanel.classList.remove('hidden');
+        lapsCount.textContent = String(laps.length);
+
+        let fastest = Infinity;
+        let slowest = -Infinity;
+        if (laps.length >= 2) {
+          for (const l of laps) {
+            if (l.splitMs < fastest) fastest = l.splitMs;
+            if (l.splitMs > slowest) slowest = l.splitMs;
+          }
+        }
+
+        const frag = document.createDocumentFragment();
+        for (let i = laps.length - 1; i >= 0; i--) {
+          const lap = laps[i];
+          const isFast = laps.length >= 2 && lap.splitMs === fastest;
+          const isSlow = laps.length >= 2 && lap.splitMs === slowest && slowest !== fastest;
+
+          const li = document.createElement('li');
+          li.className = 'grid grid-cols-12 items-center px-2 py-2.5 text-sm';
+
+          const splitClass = isFast
+            ? 'text-[#10B981] font-bold'
+            : isSlow
+            ? 'text-[#EF4444] font-bold'
+            : 'text-ink font-semibold';
+
+          const tag = isFast
+            ? '<span class="mr-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[#10B981] font-bold">מהירה</span>'
+            : isSlow
+            ? '<span class="mr-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#EF4444]/15 text-[#EF4444] font-bold">איטית</span>'
+            : '';
+
+          li.innerHTML = `
+            <div class="col-span-4 flex items-center text-slate-300 font-medium">
+              <span>#${lap.number}</span>${tag}
+            </div>
+            <div dir="ltr" class="col-span-4 text-center font-mono tabular-nums-strict ${splitClass}">
+              ${formatFull(lap.splitMs)}
+            </div>
+            <div dir="ltr" class="col-span-4 text-left font-mono tabular-nums-strict text-slate-400">
+              ${formatFull(lap.totalMs)}
+            </div>
+          `;
+          frag.appendChild(li);
+        }
+
+        lapsList.innerHTML = '';
+        lapsList.appendChild(frag);
+      }
+
+      // =====================================================
+      // 6. ALERTS & COMMAND CONFIRMATION BADGE
+      // =====================================================
+      let badgeTimer = null;
+      function flashCommandBadge(label) {
+        cmdBadgeText.textContent = label;
+        cmdBadge.classList.remove('opacity-0', 'scale-95');
+        cmdBadge.classList.add('opacity-100', 'scale-100');
+        clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(() => {
+          cmdBadge.classList.remove('opacity-100', 'scale-100');
+          cmdBadge.classList.add('opacity-0', 'scale-95');
+        }, 1400);
+      }
+
+      function showAlert(msg) {
+        alertText.textContent = msg;
+        alertBanner.classList.remove('hidden');
+      }
+
+      function hideAlert() {
+        alertBanner.classList.add('hidden');
+      }
+
+      // =====================================================
+      // 7. ROBUST iOS VOICE CONTROL (Web Speech API)
+      // =====================================================
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const isIOSStandalone = window.navigator.standalone === true;
+
+      let recognition = null;
+      let isListening = false;
+      let restartTimer = null;
+
+      // 1000ms cooldown per command type to prevent interim/final double-trigger
+      const lastTriggerByCmd = { start: 0, stop: 0, lap: 0, reset: 0 };
+      const CMD_COOLDOWN_MS = 1000;
+
+      const COMMANDS = {
+        start: ['התחל', 'תתחיל', 'הפעל', 'תפעיל', 'צא', 'קדימה', 'המשך', 'start', 'go', 'resume'],
+        stop: ['עצור', 'תעצור', 'הפסק', 'תפסיק', 'השהה', 'סטופ', 'stop', 'pause'],
+        lap: ['הקפה', 'סיבוב', 'סמן', 'פצל', 'lap', 'split'],
+        reset: ['אפס', 'תאפס', 'איפוס', 'מחדש', 'נקה', 'reset', 'clear'],
+      };
+
+      function detectCommand(raw) {
+        const clean = raw
+          .toLowerCase()
+          .replace(/[.,!?״׳"']/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!clean) return null;
+
+        const words = clean.split(' ');
+        // Scan latest 3 words from newest to oldest for immediate reaction
+        for (let i = words.length - 1; i >= Math.max(0, words.length - 3); i--) {
+          const w = words[i];
+          for (const [cmd, list] of Object.entries(COMMANDS)) {
+            if (list.includes(w)) return cmd;
+          }
+        }
+        return null;
+      }
+
+      function executeCommand(cmd) {
+        const now = Date.now();
+        if (now - lastTriggerByCmd[cmd] < CMD_COOLDOWN_MS) return;
+        lastTriggerByCmd[cmd] = now;
+
+        if (cmd === 'start' && !isRunning) {
+          startTimer();
+          flashCommandBadge('התחל');
+        } else if (cmd === 'stop' && isRunning) {
+          stopTimer();
+          flashCommandBadge('עצור');
+        } else if (cmd === 'lap' && getElapsedMs() > 0) {
+          recordLap();
+          flashCommandBadge('הקפה');
+        } else if (cmd === 'reset' && (isRunning || accumulatedMs > 0 || laps.length > 0)) {
+          resetTimer();
+          flashCommandBadge('איפוס');
+        }
+      }
+
+      function updateMicUI() {
+        if (isListening) {
+          micToggleBtn.className = 'w-full py-3.5 px-4 rounded-xl bg-[#EF4444]/15 hover:bg-[#EF4444]/20 border border-[#EF4444]/50 text-[#EF4444] font-bold text-base flex items-center justify-center gap-2.5 transition-all active:scale-[0.98]';
+          micBtnLabel.textContent = 'מאזין לפקודות...';
+          micSvg.classList.remove('text-slate-300');
+          micSvg.classList.add('text-[#EF4444]');
+          liveMicDot.className = 'w-2 h-2 rounded-full bg-[#EF4444] rec-pulse shrink-0';
+          transcriptText.textContent = 'דבר עכשיו ("התחל", "הקפה", "עצור", "איפוס")...';
+          transcriptText.className = 'text-xs sm:text-sm text-ink truncate flex-1';
+        } else {
+          micToggleBtn.className = 'w-full py-3.5 px-4 rounded-xl bg-surfaceAlt hover:bg-[#232A35] border border-line text-ink font-bold text-base flex items-center justify-center gap-2.5 transition-all active:scale-[0.98]';
+          micBtnLabel.textContent = 'הפעל האזנה קולית';
+          micSvg.classList.add('text-slate-300');
+          micSvg.classList.remove('text-[#EF4444]');
+          liveMicDot.className = 'w-2 h-2 rounded-full bg-slate-600 shrink-0';
+          transcriptText.textContent = 'האזנה קולית כבויה';
+          transcriptText.className = 'text-xs sm:text-sm text-slate-400 truncate flex-1';
+        }
+        syncWakeLock();
+      }
+
+      function createRecognition() {
+        const rec = new SpeechRec();
+        rec.lang = 'he-IL';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        rec.onresult = (event) => {
+          let phrase = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            phrase += event.results[i][0].transcript + ' ';
+          }
+          const trimmed = phrase.trim();
+          if (trimmed) {
+            transcriptText.textContent = `"${trimmed}"`;
+            const cmd = detectCommand(trimmed);
+            if (cmd) executeCommand(cmd);
+          }
+        };
+
+        rec.onerror = (event) => {
+          const err = event.error;
+          if (err === 'no-speech' || err === 'aborted') {
+            // Normal on iOS Safari; onend will cleanly restart the loop
+            return;
+          }
+
+          isListening = false;
+          clearTimeout(restartTimer);
+          updateMicUI();
+
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            if (isIOSStandalone) {
+              showAlert('iOS מגביל לעיתים את המיקרופון במצב אייקון מסך בית. פתח את הקישור ישירות בדפדפן Safari ואשר גישה למיקרופון.');
+            } else {
+              showAlert('הגישה למיקרופון נדחתה. אנא אשר הרשאת מיקרופון בהגדרות הדפדפן ונסה שוב.');
+            }
+          } else if (err === 'audio-capture') {
+            showAlert('לא נמצא מיקרופון זמין במכשיר.');
+          } else {
+            if (isIOSStandalone) {
+              showAlert('זיהוי הדיבור נקטע במצב מסך בית. מומלץ לפתוח את הכתובת ישירות ב-Safari.');
+            } else {
+              showAlert('אירעה שגיאה בזיהוי הדיבור. בדוק חיבור לאינטרנט ונסה שוב.');
+            }
+          }
+        };
+
+        rec.onend = () => {
+          if (!isListening) return;
+          clearTimeout(restartTimer);
+          restartTimer = setTimeout(() => {
+            if (!isListening) return;
+            try {
+              rec.start();
+            } catch (e) {
+              // If already starting or temporarily blocked, retry once more
+              restartTimer = setTimeout(() => {
+                if (!isListening) return;
+                try { rec.start(); } catch (_) {}
+              }, 500);
+            }
+          }, 300);
+        };
+
+        return rec;
+      }
+
+      function toggleMic() {
+        hideAlert();
+        unlockAudioContext();
+
+        if (!SpeechRec) {
+          showAlert('הדפדפן אינו תומך בזיהוי דיבור (Web Speech API). מומלץ להשתמש ב-Safari עדכני או Chrome.');
+          return;
+        }
+
+        if (isListening) {
+          isListening = false;
+          clearTimeout(restartTimer);
+          if (recognition) {
+            try { recognition.stop(); } catch (e) {}
+          }
+          updateMicUI();
+        } else {
+          if (!recognition) recognition = createRecognition();
+          isListening = true;
+          updateMicUI();
+          try {
+            recognition.start();
+          } catch (e) {
+            isListening = false;
+            updateMicUI();
+            if (isIOSStandalone) {
+              showAlert('לא ניתן להפעיל מיקרופון ממצב מסך בית ב-iOS. פתח את הכתובת ישירות ב-Safari.');
+            } else {
+              showAlert('לא ניתן היה להפעיל את ההאזנה הקולית. נסה שוב.');
+            }
+          }
+        }
+      }
+
+      // =====================================================
+      // 8. EVENT LISTENERS
+      // =====================================================
+      primaryBtn.addEventListener('click', () => {
+        if (isRunning) stopTimer();
+        else startTimer();
+      });
+
+      secondaryBtn.addEventListener('click', () => {
+        if (isRunning) recordLap();
+        else resetTimer();
+      });
+
+      micToggleBtn.addEventListener('click', toggleMic);
+      alertClose.addEventListener('click', hideAlert);
+
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundOnIcon.classList.toggle('hidden', !soundEnabled);
+        soundOffIcon.classList.toggle('hidden', soundEnabled);
+        if (soundEnabled) playBeep('lap');
+      });
+
+      helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+      helpCloseBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) helpModal.classList.add('hidden');
+      });
+
+      // Initial render
+      renderClock(0);
+      updateControlsUI();
+      updateWakeLockUI();
+    })();
+  </script>
+</body>
+</html>
