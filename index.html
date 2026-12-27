@@ -194,6 +194,14 @@
         </svg>
         <span id="mic-btn-label">הפעל האזנה קולית</span>
       </button>
+
+      <!-- Quick Reference Voice Command Chips -->
+      <div class="w-full flex items-center justify-center flex-wrap gap-1.5 pt-0.5">
+        <span class="px-2.5 py-1 rounded-lg bg-base border border-line text-[11px] font-medium text-[#10B981]">״התחל״</span>
+        <span class="px-2.5 py-1 rounded-lg bg-base border border-line text-[11px] font-medium text-[#EF4444]">״עצור״</span>
+        <span class="px-2.5 py-1 rounded-lg bg-base border border-line text-[11px] font-medium text-[#F59E0B]">״הקפה״</span>
+        <span class="px-2.5 py-1 rounded-lg bg-base border border-line text-[11px] font-medium text-slate-300">״אפס״</span>
+      </div>
     </section>
 
     <!-- Scrollable Laps Container -->
@@ -794,31 +802,49 @@
       let isListening = false;
       let restartTimer = null;
 
-      // 1000ms cooldown per command type to prevent interim/final double-trigger
+      // Track processed character offset per resultIndex so interim results
+      // fire immediately without re-triggering on subsequent interim updates
+      let processedOffsetByIndex = new Map();
+
+      // 900ms cooldown per exact same command to prevent double-triggering
       const lastTriggerByCmd = { start: 0, stop: 0, lap: 0, reset: 0 };
-      const CMD_COOLDOWN_MS = 1000;
+      const CMD_COOLDOWN_MS = 900;
 
       const COMMANDS = {
-        start: ['התחל', 'תתחיל', 'הפעל', 'תפעיל', 'צא', 'קדימה', 'המשך', 'start', 'go', 'resume'],
-        stop: ['עצור', 'תעצור', 'הפסק', 'תפסיק', 'השהה', 'סטופ', 'stop', 'pause'],
-        lap: ['הקפה', 'סיבוב', 'סמן', 'פצל', 'lap', 'split'],
+        start: ['התחל', 'תתחיל', 'התחלה', 'הפעל', 'תפעיל', 'צא', 'קדימה', 'המשך', 'תמשיך', 'רוץ', 'start', 'go', 'resume', 'play'],
+        stop: ['עצור', 'תעצור', 'עצירה', 'סטופ', 'הפסק', 'תפסיק', 'השהה', 'stop', 'pause'],
+        lap: ['הקפה', 'סיבוב', 'לאפ', 'לפ', 'שמור', 'סמן', 'lap', 'split'],
         reset: ['אפס', 'תאפס', 'איפוס', 'מחדש', 'נקה', 'reset', 'clear'],
       };
 
-      function detectCommand(raw) {
-        const clean = raw
+      function normalizeSpeech(raw) {
+        return raw
           .toLowerCase()
-          .replace(/[.,!?״׳"']/g, ' ')
+          // Strip Hebrew niqqud & cantillation marks
+          .replace(/[\u0591-\u05C7]/g, '')
+          // Strip zero-width & directional Unicode marks (common on iOS)
+          .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
+          // Strip punctuation
+          .replace(/[.,!?;:"'״׳\-–—()\[\]]/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
+      }
+
+      function detectCommand(rawSegment) {
+        const clean = normalizeSpeech(rawSegment);
         if (!clean) return null;
 
         const words = clean.split(' ');
-        // Scan latest 3 words from newest to oldest for immediate reaction
-        for (let i = words.length - 1; i >= Math.max(0, words.length - 3); i--) {
-          const w = words[i];
-          for (const [cmd, list] of Object.entries(COMMANDS)) {
-            if (list.includes(w)) return cmd;
+        // Scan from newest word backwards for immediate response
+        for (let i = words.length - 1; i >= 0; i--) {
+          const word = words[i];
+          if (!word) continue;
+          for (const [cmd, keywords] of Object.entries(COMMANDS)) {
+            for (let k = 0; k < keywords.length; k++) {
+              if (word.includes(keywords[k])) {
+                return cmd;
+              }
+            }
           }
         }
         return null;
@@ -826,22 +852,27 @@
 
       function executeCommand(cmd) {
         const now = Date.now();
-        if (now - lastTriggerByCmd[cmd] < CMD_COOLDOWN_MS) return;
+        if (now - lastTriggerByCmd[cmd] < CMD_COOLDOWN_MS) return false;
         lastTriggerByCmd[cmd] = now;
 
         if (cmd === 'start' && !isRunning) {
           startTimer();
-          flashCommandBadge('התחל');
+          flashCommandBadge('בוצע: התחל');
+          return true;
         } else if (cmd === 'stop' && isRunning) {
           stopTimer();
-          flashCommandBadge('עצור');
+          flashCommandBadge('בוצע: עצור');
+          return true;
         } else if (cmd === 'lap' && getElapsedMs() > 0) {
           recordLap();
-          flashCommandBadge('הקפה');
+          flashCommandBadge('בוצע: הקפה');
+          return true;
         } else if (cmd === 'reset' && (isRunning || accumulatedMs > 0 || laps.length > 0)) {
           resetTimer();
-          flashCommandBadge('איפוס');
+          flashCommandBadge('בוצע: אפס');
+          return true;
         }
+        return false;
       }
 
       function updateMicUI() {
@@ -872,16 +903,34 @@
         rec.interimResults = true;
         rec.maxAlternatives = 1;
 
+        rec.onstart = () => {
+          processedOffsetByIndex.clear();
+        };
+
         rec.onresult = (event) => {
-          let phrase = '';
+          let latestDisplay = '';
+
           for (let i = event.resultIndex; i < event.results.length; i++) {
-            phrase += event.results[i][0].transcript + ' ';
+            const fullText = event.results[i][0].transcript || '';
+            latestDisplay = fullText.trim();
+
+            const prevOffset = processedOffsetByIndex.get(i) || 0;
+            // If iOS rewrote the interim hypothesis shorter than before, reset offset
+            const safeOffset = fullText.length < prevOffset ? 0 : prevOffset;
+            const newChunk = fullText.slice(safeOffset);
+
+            if (newChunk.trim()) {
+              const cmd = detectCommand(newChunk);
+              if (cmd) {
+                executeCommand(cmd);
+                // Advance offset to current length so this phrase won't re-trigger
+                processedOffsetByIndex.set(i, fullText.length);
+              }
+            }
           }
-          const trimmed = phrase.trim();
-          if (trimmed) {
-            transcriptText.textContent = `"${trimmed}"`;
-            const cmd = detectCommand(trimmed);
-            if (cmd) executeCommand(cmd);
+
+          if (latestDisplay) {
+            transcriptText.textContent = `"${latestDisplay}"`;
           }
         };
 
@@ -914,6 +963,7 @@
         };
 
         rec.onend = () => {
+          processedOffsetByIndex.clear();
           if (!isListening) return;
           clearTimeout(restartTimer);
           restartTimer = setTimeout(() => {
@@ -925,9 +975,9 @@
               restartTimer = setTimeout(() => {
                 if (!isListening) return;
                 try { rec.start(); } catch (_) {}
-              }, 500);
+              }, 400);
             }
-          }, 300);
+          }, 250);
         };
 
         return rec;
