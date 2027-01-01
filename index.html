@@ -760,6 +760,7 @@
       let customAudioDecoded = null;
       let customAudioName = '';
       let activeCountdownSource = null;
+      let customAudioInitPromise = null;
 
       function openAudioDB() {
         return new Promise((resolve, reject) => {
@@ -853,7 +854,7 @@
         }
       }
 
-      async function playCustomCountdownAudio() {
+      async function playCustomCountdownAudio(seconds) {
         if (!soundEnabled || !customAudioRawBuffer) return false;
         try {
           ensureAudioCtx();
@@ -872,7 +873,16 @@
             }
           };
           activeCountdownSource = source;
-          source.start(0);
+
+          // Jump to the matching second in the 10..1 GO GO GO! clip (supports 10s, 5s, 3s)
+          const targetSec = typeof seconds === 'number' && seconds > 0 ? seconds : 10;
+          const duration = customAudioDecoded.duration || 11.5;
+          const countdownSpan = Math.min(10, Math.max(0, duration - 1.2));
+          const offset = targetSec >= 10
+            ? 0
+            : Math.max(0, Math.min(duration - 1, countdownSpan * ((10 - targetSec) / 10)));
+
+          source.start(0, offset);
           return true;
         } catch (e) {
           return false;
@@ -880,22 +890,34 @@
       }
 
       async function initCustomCountdownAudio() {
-        // 1. Try previously saved clip in browser storage (IndexedDB)
+        // 1. Prioritize audio file hosted in GitHub/Vercel next to index.html
+        const hostedCandidates = [
+          { url: './countdown.mp3', label: 'countdown.mp3' },
+          {
+            url: encodeURI('./ElevenLabs_2027-01-01T07_06_59_mw_drill-sergeant_The Classic Hard-Nosed Sergeant_gen_s50_sim75_v4.mp3'),
+            label: 'Drill Sergeant'
+          }
+        ];
+
+        for (const candidate of hostedCandidates) {
+          try {
+            const res = await fetch(candidate.url, { cache: 'no-cache' });
+            const contentType = res.headers.get('content-type') || '';
+            if (res.ok && !contentType.includes('text/html')) {
+              const buf = await res.arrayBuffer();
+              if (buf && buf.byteLength > 1024) {
+                setCustomAudioBuffer(buf, candidate.label);
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+
+        // 2. Fallback: previously uploaded clip saved in browser storage (IndexedDB)
         const saved = await loadAudioFromDB();
         if (saved && saved.buffer) {
           setCustomAudioBuffer(saved.buffer, saved.name);
-          return;
         }
-        // 2. Fallback: auto-load ./countdown.mp3 if uploaded next to index.html on Vercel/GitHub
-        try {
-          const res = await fetch('./countdown.mp3');
-          if (res.ok) {
-            const buf = await res.arrayBuffer();
-            if (buf && buf.byteLength > 0) {
-              setCustomAudioBuffer(buf, 'countdown.mp3');
-            }
-          }
-        } catch (e) {}
       }
 
       // =====================================================
@@ -1191,14 +1213,13 @@
           updateControlsUI();
           syncWakeLock();
 
-          const useCustomClip = prepDelaySec === 10 && !!customAudioRawBuffer && soundEnabled;
+          const useCustomClip = !!customAudioRawBuffer && soundEnabled;
           if (useCustomClip) {
-            // Play the user's 10..1 GO GO GO! clip cleanly without overlapping beeps/TTS
-            playCustomCountdownAudio();
+            // Play the custom drill-sergeant clip starting from the selected seconds (10s / 5s / 3s)
+            playCustomCountdownAudio(prepDelaySec);
           } else {
-            // Immediate audio feedback for first number
+            // Fallback beeps only (robotic TTS removed)
             playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
-            speakCountdown(countdownRemaining);
           }
 
           countdownInterval = setInterval(() => {
@@ -1207,7 +1228,6 @@
               countdownNumber.textContent = String(countdownRemaining);
               if (!useCustomClip) {
                 playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
-                speakCountdown(countdownRemaining);
               }
             } else {
               clearInterval(countdownInterval);
@@ -2116,7 +2136,7 @@
         if (activeCountdownSource) {
           stopCustomCountdownAudio();
         } else {
-          playCustomCountdownAudio();
+          playCustomCountdownAudio(prepDelaySec > 0 ? prepDelaySec : 10);
         }
       });
 
@@ -2159,7 +2179,7 @@
       renderClock(0);
       updateControlsUI();
       renderRestUI();
-      initCustomCountdownAudio();
+      customAudioInitPromise = initCustomCountdownAudio();
     })();
   </script>
 </body>
