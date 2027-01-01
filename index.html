@@ -277,7 +277,7 @@
           <span id="custom-audio-status" class="text-slate-400 truncate">קול ספירה: ברירת מחדל</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <input id="countdown-audio-input" type="file" accept="audio/*" class="hidden" />
+          <input id="countdown-audio-input" type="file" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/*" class="hidden" />
           <button id="custom-audio-test-btn" type="button" aria-label="בדוק קול ספירה"
                   class="hidden h-7 px-2 rounded-lg bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/40 text-[#10B981] font-bold transition active:scale-95">
             ▶
@@ -871,6 +871,36 @@
         updateCustomAudioUI(false);
       }
 
+      // Use direct URL for hosted files so iOS Safari handles byte-range streaming & seeking reliably
+      function setCustomAudioFromUrl(url, name) {
+        stopCustomCountdownAudio();
+        if (customAudioObjectUrl) {
+          URL.revokeObjectURL(customAudioObjectUrl);
+          customAudioObjectUrl = null;
+        }
+        countdownAudioEl.src = url;
+        countdownAudioEl.load();
+        customAudioReady = true;
+        customAudioName = name || 'countdown.mp3';
+        updateCustomAudioUI(false);
+      }
+
+      // Calculate real timing points from the audio clip's actual duration (10..1 + GO GO GO!)
+      function getCountdownAudioTiming(seconds) {
+        const targetSec = typeof seconds === 'number' && seconds > 0 ? seconds : 10;
+        const dur = isFinite(countdownAudioEl.duration) && countdownAudioEl.duration > 1.5
+          ? countdownAudioEl.duration
+          : 10.5;
+        // Reserve the final "GO GO GO!" shout (~14% of clip, clamped between 0.9s and 1.35s)
+        const goTail = Math.min(1.35, Math.max(0.9, dur * 0.14));
+        const goTime = Math.max(1, dur - goTail);
+        const stepSec = goTime / 10;
+        const startOffset = targetSec >= 10
+          ? 0
+          : Math.max(0, Math.min(goTime - 0.5, (10 - targetSec) * stepSec));
+        return { dur, goTime, stepSec, startOffset, targetSec };
+      }
+
       // Unlock HTML5 <audio> on iOS during a direct user gesture so voice triggers can also play it
       function unlockCustomCountdownAudio() {
         if (!customAudioReady || customAudioUnlocked || customAudioPlaying) return;
@@ -905,25 +935,17 @@
         customAudioPlaying = false;
       }
 
-      function playCustomCountdownAudio(seconds) {
+      function playCustomCountdownAudio(seconds, onPlaybackFailed) {
         if (!soundEnabled || !customAudioReady) return false;
         try {
           countdownAudioEl.muted = false;
           countdownAudioEl.volume = 1;
           countdownAudioEl.pause();
 
-          // Jump to the matching second in the 10..1 GO GO GO! clip (supports 10s, 5s, 3s)
-          const targetSec = typeof seconds === 'number' && seconds > 0 ? seconds : 10;
-          const dur = isFinite(countdownAudioEl.duration) && countdownAudioEl.duration > 1
-            ? countdownAudioEl.duration
-            : 11.5;
-          const countdownSpan = Math.min(10, Math.max(0, dur - 1.2));
-          const offset = targetSec >= 10
-            ? 0
-            : Math.max(0, Math.min(dur - 1, countdownSpan * ((10 - targetSec) / 10)));
+          const { startOffset } = getCountdownAudioTiming(seconds);
 
           try {
-            countdownAudioEl.currentTime = offset;
+            countdownAudioEl.currentTime = startOffset;
           } catch (e) {}
 
           const playPromise = countdownAudioEl.play();
@@ -931,7 +953,11 @@
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {
               customAudioPlaying = false;
-              playBeep(targetSec <= 3 ? 'countdown-final' : 'countdown');
+              if (typeof onPlaybackFailed === 'function') {
+                onPlaybackFailed();
+              } else {
+                playBeep(seconds <= 3 ? 'countdown-final' : 'countdown');
+              }
             });
           }
           return true;
@@ -942,11 +968,13 @@
       }
 
       async function initCustomCountdownAudio() {
-        // 1. Prioritize audio file hosted in GitHub/Vercel next to index.html (check case variations too)
+        // 1. Prioritize audio file hosted in GitHub/Vercel next to index.html (check case & path variations)
         const hostedCandidates = [
           { url: './countdown.mp3', label: 'countdown.mp3' },
+          { url: '/countdown.mp3', label: 'countdown.mp3' },
           { url: './Countdown.mp3', label: 'Countdown.mp3' },
           { url: './countdown.MP3', label: 'countdown.MP3' },
+          { url: './audio/countdown.mp3', label: 'countdown.mp3' },
           { url: './countdown.m4a', label: 'countdown.m4a' },
           { url: './countdown.wav', label: 'countdown.wav' },
           {
@@ -957,14 +985,11 @@
 
         for (const candidate of hostedCandidates) {
           try {
-            const res = await fetch(candidate.url, { cache: 'no-cache' });
+            const res = await fetch(candidate.url, { method: 'HEAD', cache: 'no-cache' });
             const contentType = (res.headers.get('content-type') || '').toLowerCase();
             if (res.ok && !contentType.includes('text/html')) {
-              const blob = await res.blob();
-              if (blob && blob.size > 1024) {
-                setCustomAudioFromBlob(blob, candidate.label);
-                return;
-              }
+              setCustomAudioFromUrl(candidate.url, candidate.label);
+              return;
             }
           } catch (e) {}
         }
@@ -1057,6 +1082,7 @@
       let prepDelaySec = 10;
       let countdownRemaining = 0;
       let countdownInterval = null;
+      let countdownRafId = null;
 
       let startPerf = 0;
       let accumulatedMs = 0;
@@ -1251,6 +1277,8 @@
         if (!isCountingDown) return;
         clearInterval(countdownInterval);
         countdownInterval = null;
+        cancelAnimationFrame(countdownRafId);
+        countdownRafId = null;
         isCountingDown = false;
         countdownRemaining = 0;
         stopCustomCountdownAudio();
@@ -1260,6 +1288,23 @@
         playBeep('stop');
         updateControlsUI();
         syncWakeLock();
+      }
+
+      function startFallbackBeepCountdown() {
+        playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
+        countdownInterval = setInterval(() => {
+          countdownRemaining -= 1;
+          if (countdownRemaining > 0) {
+            countdownNumber.textContent = String(countdownRemaining);
+            playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
+          } else {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            isCountingDown = false;
+            playBeep('go');
+            startTimer(true);
+          }
+        }, 1000);
       }
 
       function beginStartFlow() {
@@ -1276,31 +1321,42 @@
 
           let useCustomClip = false;
           if (customAudioReady && soundEnabled) {
-            useCustomClip = playCustomCountdownAudio(prepDelaySec);
-          }
-          if (!useCustomClip) {
-            // Fallback beeps only (robotic TTS removed)
-            playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
+            useCustomClip = playCustomCountdownAudio(prepDelaySec, () => {
+              // If iOS blocks audio playback, seamlessly fall back to timed beeps
+              if (isCountingDown && !countdownInterval) {
+                cancelAnimationFrame(countdownRafId);
+                countdownRafId = null;
+                startFallbackBeepCountdown();
+              }
+            });
           }
 
-          countdownInterval = setInterval(() => {
-            countdownRemaining -= 1;
-            if (countdownRemaining > 0) {
-              countdownNumber.textContent = String(countdownRemaining);
-              if (!useCustomClip) {
-                playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
+          if (useCustomClip) {
+            // Lock visual countdown numbers & stopwatch launch directly to audio playback position
+            const syncAudioCountdown = () => {
+              if (!isCountingDown) return;
+              const { goTime, stepSec } = getCountdownAudioTiming(prepDelaySec);
+              const t = countdownAudioEl.currentTime || 0;
+
+              if (countdownAudioEl.ended || t >= goTime) {
+                countdownRafId = null;
+                isCountingDown = false;
+                // Let "GO GO GO!" finish playing naturally while stopwatch starts
+                startTimer(true);
+                return;
               }
-            } else {
-              clearInterval(countdownInterval);
-              countdownInterval = null;
-              isCountingDown = false;
-              // If using custom clip, let "GO GO GO!" finish playing naturally
-              if (!useCustomClip) {
-                playBeep('go');
+
+              const num = Math.max(1, Math.min(prepDelaySec, Math.ceil((goTime - t) / stepSec)));
+              if (num !== countdownRemaining) {
+                countdownRemaining = num;
+                countdownNumber.textContent = String(num);
               }
-              startTimer(true);
-            }
-          }, 1000);
+              countdownRafId = requestAnimationFrame(syncAudioCountdown);
+            };
+            countdownRafId = requestAnimationFrame(syncAudioCountdown);
+          } else {
+            startFallbackBeepCountdown();
+          }
           return true;
         }
 
