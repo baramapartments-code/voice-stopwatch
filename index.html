@@ -533,6 +533,224 @@
       'use strict';
 
       // =====================================================
+      // 1. DOM ELEMENTS
+      // =====================================================
+      const cameraToggleBtn = document.getElementById('camera-toggle-btn');
+      const cameraBtnIcon = document.getElementById('camera-btn-icon');
+      const wakeLockBtn = document.getElementById('wakelock-btn');
+      const wakeLockDot = document.getElementById('wakelock-dot');
+      const wakeLockText = document.getElementById('wakelock-text');
+      const soundBtn = document.getElementById('sound-btn');
+      const soundOnIcon = document.getElementById('sound-on-icon');
+      const soundOffIcon = document.getElementById('sound-off-icon');
+      const helpBtn = document.getElementById('help-btn');
+
+      const alertBanner = document.getElementById('alert-banner');
+      const alertText = document.getElementById('alert-text');
+      const alertClose = document.getElementById('alert-close');
+
+      const cameraPanel = document.getElementById('camera-panel');
+      const cameraPreview = document.getElementById('camera-preview');
+      const recBadge = document.getElementById('rec-badge');
+      const recTimer = document.getElementById('rec-timer');
+      const flipCameraBtn = document.getElementById('flip-camera-btn');
+      const closeCameraBtn = document.getElementById('close-camera-btn');
+      const lastClipBtn = document.getElementById('last-clip-btn');
+      const autoSyncToggle = document.getElementById('auto-sync-toggle');
+      const snapshotBtn = document.getElementById('snapshot-btn');
+      const manualRecBtn = document.getElementById('manual-rec-btn');
+      const manualRecDot = document.getElementById('manual-rec-dot');
+      const manualRecLabel = document.getElementById('manual-rec-label');
+
+      const stateDot = document.getElementById('state-dot');
+      const stateLabel = document.getElementById('state-label');
+      const clockReadout = document.getElementById('clock-readout');
+      const clockHours = document.getElementById('clock-hours');
+      const clockMain = document.getElementById('clock-main');
+      const clockCs = document.getElementById('clock-cs');
+      const countdownDisplay = document.getElementById('countdown-display');
+      const countdownNumber = document.getElementById('countdown-number');
+      const delayBtns = document.querySelectorAll('.delay-btn');
+
+      const customAudioDot = document.getElementById('custom-audio-dot');
+      const customAudioStatus = document.getElementById('custom-audio-status');
+      const countdownAudioInput = document.getElementById('countdown-audio-input');
+      const customAudioTestBtn = document.getElementById('custom-audio-test-btn');
+      const customAudioUploadBtn = document.getElementById('custom-audio-upload-btn');
+      const customAudioClearBtn = document.getElementById('custom-audio-clear-btn');
+
+      const primaryBtn = document.getElementById('primary-btn');
+      const primaryIconPlay = document.getElementById('primary-icon-play');
+      const primaryIconPause = document.getElementById('primary-icon-pause');
+      const primaryLabel = document.getElementById('primary-label');
+      const secondaryBtn = document.getElementById('secondary-btn');
+      const secondaryLabel = document.getElementById('secondary-label');
+
+      const micToggleBtn = document.getElementById('mic-toggle-btn');
+      const micBtnLabel = document.getElementById('mic-btn-label');
+      const micEq = document.getElementById('mic-eq');
+      const transcriptLine = document.getElementById('transcript-line');
+      const cmdBadge = document.getElementById('cmd-badge');
+
+      const restCard = document.getElementById('rest-card');
+      const restDot = document.getElementById('rest-dot');
+      const restStatus = document.getElementById('rest-status');
+      const restDisplay = document.getElementById('rest-display');
+      const restProgressBar = document.getElementById('rest-progress-bar');
+      const restPresetBtns = document.querySelectorAll('.rest-preset-btn');
+      const restToggleBtn = document.getElementById('rest-toggle-btn');
+      const restToggleLabel = document.getElementById('rest-toggle-label');
+      const restAddBtn = document.getElementById('rest-add-btn');
+      const restResetBtn = document.getElementById('rest-reset-btn');
+
+      const lapsCard = document.getElementById('laps-card');
+      const lapsList = document.getElementById('laps-list');
+
+      const helpModal = document.getElementById('help-modal');
+      const helpCloseBtn = document.getElementById('help-close-btn');
+
+      const reviewModal = document.getElementById('review-modal');
+      const reviewTitle = document.getElementById('review-title');
+      const reviewCloseBtn = document.getElementById('review-close-btn');
+      const reviewDoneBtn = document.getElementById('review-done-btn');
+      const reviewVideo = document.getElementById('review-video');
+      const reviewImage = document.getElementById('review-image');
+      const speedControls = document.getElementById('speed-controls');
+      const speedBtns = document.querySelectorAll('.speed-btn');
+      const reviewShareBtn = document.getElementById('review-share-btn');
+
+      // =====================================================
+      // 2. UI HELPERS (ALERTS & COMMAND BADGE)
+      // =====================================================
+      let cmdBadgeTimer = null;
+
+      function showAlert(msg) {
+        alertText.textContent = msg;
+        alertBanner.classList.remove('hidden');
+      }
+
+      function hideAlert() {
+        alertBanner.classList.add('hidden');
+      }
+
+      function flashCommandBadge(label) {
+        cmdBadge.textContent = label;
+        cmdBadge.classList.remove('hidden');
+        clearTimeout(cmdBadgeTimer);
+        cmdBadgeTimer = setTimeout(() => {
+          cmdBadge.classList.add('hidden');
+        }, 1800);
+      }
+
+      // =====================================================
+      // 3. WEB AUDIO API & SPEECH SYNTHESIS
+      // =====================================================
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function ensureAudioCtx() {
+        try {
+          if (!audioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) audioCtx = new AudioCtx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {}
+      }
+
+      function playBeep(type) {
+        if (!soundEnabled) return;
+        try {
+          ensureAudioCtx();
+          if (!audioCtx) return;
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'start') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.12);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.18);
+          } else if (type === 'go') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(880, now);
+            osc.frequency.exponentialRampToValueAtTime(1174, now + 0.2);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now);
+            osc.stop(now + 0.35);
+          } else if (type === 'stop') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(320, now + 0.14);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.18);
+          } else if (type === 'lap') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(880, now);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+          } else if (type === 'reset') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(200, now + 0.12);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          } else if (type === 'countdown') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, now);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+          } else if (type === 'countdown-final') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(840, now);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else if (type === 'rest-done') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.setValueAtTime(988, now + 0.16);
+            osc.frequency.setValueAtTime(1174, now + 0.32);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            osc.start(now);
+            osc.stop(now + 0.55);
+          }
+        } catch (e) {}
+      }
+
+      function speakCountdown(text) {
+        if (!soundEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(String(text));
+          utter.lang = 'he-IL';
+          utter.rate = 1.15;
+          utter.volume = 1;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {}
+      }
+
+      // =====================================================
       // 4. CUSTOM COUNTDOWN AUDIO (HTML5 <audio> + IndexedDB)
       // =====================================================
       const AUDIO_DB_NAME = 'voice_stopwatch_audio_db';
@@ -713,7 +931,6 @@
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {
               customAudioPlaying = false;
-              // Fallback beep if iOS blocks playback
               playBeep(targetSec <= 3 ? 'countdown-final' : 'countdown');
             });
           }
@@ -760,301 +977,8 @@
           return;
         }
 
-        // Show subtle hint if running on hosted site (http/https) and file wasn't found
         const isHosted = location.protocol === 'https:' || location.protocol === 'http:';
         updateCustomAudioUI(isHosted);
-      }
-
-      function hideAlert() {
-        alertBanner.classList.add('hidden');
-      }
-
-      function flashCommandBadge(label) {
-        cmdBadge.textContent = label;
-        cmdBadge.classList.remove('hidden');
-        clearTimeout(cmdBadgeTimer);
-        cmdBadgeTimer = setTimeout(() => {
-          cmdBadge.classList.add('hidden');
-        }, 1800);
-      }
-
-      // =====================================================
-      // 3. WEB AUDIO API & SPEECH SYNTHESIS
-      // =====================================================
-      let audioCtx = null;
-      let soundEnabled = true;
-
-      function ensureAudioCtx() {
-        try {
-          if (!audioCtx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) audioCtx = new AudioCtx();
-          }
-          if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
-          }
-        } catch (e) {}
-      }
-
-      function playBeep(type) {
-        if (!soundEnabled) return;
-        try {
-          ensureAudioCtx();
-          if (!audioCtx) return;
-
-          const now = audioCtx.currentTime;
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-
-          if (type === 'start') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(780, now + 0.12);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-            osc.start(now);
-            osc.stop(now + 0.18);
-          } else if (type === 'go') {
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(880, now);
-            osc.frequency.exponentialRampToValueAtTime(1174, now + 0.2);
-            gain.gain.setValueAtTime(0.22, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-            osc.start(now);
-            osc.stop(now + 0.35);
-          } else if (type === 'stop') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(320, now + 0.14);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-            osc.start(now);
-            osc.stop(now + 0.18);
-          } else if (type === 'lap') {
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(880, now);
-            gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-            osc.start(now);
-            osc.stop(now + 0.1);
-          } else if (type === 'reset') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(300, now);
-            osc.frequency.exponentialRampToValueAtTime(200, now + 0.12);
-            gain.gain.setValueAtTime(0.1, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-            osc.start(now);
-            osc.stop(now + 0.14);
-          } else if (type === 'countdown') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(600, now);
-            gain.gain.setValueAtTime(0.11, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-            osc.start(now);
-            osc.stop(now + 0.1);
-          } else if (type === 'countdown-final') {
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(840, now);
-            gain.gain.setValueAtTime(0.18, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-            osc.start(now);
-            osc.stop(now + 0.15);
-          } else if (type === 'rest-done') {
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(740, now);
-            osc.frequency.setValueAtTime(988, now + 0.16);
-            osc.frequency.setValueAtTime(1174, now + 0.32);
-            gain.gain.setValueAtTime(0.2, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-            osc.start(now);
-            osc.stop(now + 0.55);
-          }
-        } catch (e) {}
-      }
-
-      function speakCountdown(text) {
-        if (!soundEnabled || !('speechSynthesis' in window)) return;
-        try {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(String(text));
-          utter.lang = 'he-IL';
-          utter.rate = 1.15;
-          utter.volume = 1;
-          window.speechSynthesis.speak(utter);
-        } catch (e) {}
-      }
-
-      // =====================================================
-      // 4. CUSTOM COUNTDOWN AUDIO (IndexedDB + ./countdown.mp3)
-      // =====================================================
-      const AUDIO_DB_NAME = 'voice_stopwatch_audio_db';
-      const AUDIO_STORE_NAME = 'clips';
-      const AUDIO_KEY = 'countdown_10s';
-
-      let customAudioRawBuffer = null;
-      let customAudioDecoded = null;
-      let customAudioName = '';
-      let activeCountdownSource = null;
-      let customAudioInitPromise = null;
-
-      function openAudioDB() {
-        return new Promise((resolve, reject) => {
-          if (!('indexedDB' in window)) {
-            reject(new Error('IndexedDB unavailable'));
-            return;
-          }
-          const req = indexedDB.open(AUDIO_DB_NAME, 1);
-          req.onupgradeneeded = () => {
-            const db = req.result;
-            if (!db.objectStoreNames.contains(AUDIO_STORE_NAME)) {
-              db.createObjectStore(AUDIO_STORE_NAME);
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      }
-
-      async function saveAudioToDB(arrayBuffer, name) {
-        try {
-          const db = await openAudioDB();
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
-            tx.objectStore(AUDIO_STORE_NAME).put({ buffer: arrayBuffer, name }, AUDIO_KEY);
-            tx.oncomplete = resolve;
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (e) {}
-      }
-
-      async function loadAudioFromDB() {
-        try {
-          const db = await openAudioDB();
-          return await new Promise((resolve, reject) => {
-            const tx = db.transaction(AUDIO_STORE_NAME, 'readonly');
-            const req = tx.objectStore(AUDIO_STORE_NAME).get(AUDIO_KEY);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => reject(req.error);
-          });
-        } catch (e) {
-          return null;
-        }
-      }
-
-      async function clearAudioFromDB() {
-        try {
-          const db = await openAudioDB();
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
-            tx.objectStore(AUDIO_STORE_NAME).delete(AUDIO_KEY);
-            tx.oncomplete = resolve;
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (e) {}
-      }
-
-      function updateCustomAudioUI() {
-        if (customAudioRawBuffer) {
-          customAudioDot.className = 'w-2 h-2 rounded-full bg-[#10B981] shrink-0 transition-colors';
-          customAudioStatus.textContent = `קול ספירה: ${customAudioName || 'קול מותאם'}`;
-          customAudioStatus.classList.remove('text-slate-400');
-          customAudioStatus.classList.add('text-[#10B981]');
-          customAudioUploadBtn.textContent = 'החלף';
-          customAudioTestBtn.classList.remove('hidden');
-          customAudioClearBtn.classList.remove('hidden');
-        } else {
-          customAudioDot.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0 transition-colors';
-          customAudioStatus.textContent = 'קול ספירה: ברירת מחדל';
-          customAudioStatus.classList.add('text-slate-400');
-          customAudioStatus.classList.remove('text-[#10B981]');
-          customAudioUploadBtn.textContent = 'טען קול';
-          customAudioTestBtn.classList.add('hidden');
-          customAudioClearBtn.classList.add('hidden');
-        }
-      }
-
-      function setCustomAudioBuffer(arrayBuffer, name) {
-        customAudioRawBuffer = arrayBuffer;
-        customAudioDecoded = null;
-        customAudioName = name || 'קול מותאם';
-        updateCustomAudioUI();
-      }
-
-      function stopCustomCountdownAudio() {
-        if (activeCountdownSource) {
-          try {
-            activeCountdownSource.stop();
-          } catch (e) {}
-          activeCountdownSource = null;
-        }
-      }
-
-      async function playCustomCountdownAudio(seconds) {
-        if (!soundEnabled || !customAudioRawBuffer) return false;
-        try {
-          ensureAudioCtx();
-          if (!audioCtx) return false;
-          if (!customAudioDecoded) {
-            // Slice a copy so the raw buffer stays intact for future decodes
-            customAudioDecoded = await audioCtx.decodeAudioData(customAudioRawBuffer.slice(0));
-          }
-          stopCustomCountdownAudio();
-          const source = audioCtx.createBufferSource();
-          source.buffer = customAudioDecoded;
-          source.connect(audioCtx.destination);
-          source.onended = () => {
-            if (activeCountdownSource === source) {
-              activeCountdownSource = null;
-            }
-          };
-          activeCountdownSource = source;
-
-          // Jump to the matching second in the 10..1 GO GO GO! clip (supports 10s, 5s, 3s)
-          const targetSec = typeof seconds === 'number' && seconds > 0 ? seconds : 10;
-          const duration = customAudioDecoded.duration || 11.5;
-          const countdownSpan = Math.min(10, Math.max(0, duration - 1.2));
-          const offset = targetSec >= 10
-            ? 0
-            : Math.max(0, Math.min(duration - 1, countdownSpan * ((10 - targetSec) / 10)));
-
-          source.start(0, offset);
-          return true;
-        } catch (e) {
-          return false;
-        }
-      }
-
-      async function initCustomCountdownAudio() {
-        // 1. Prioritize audio file hosted in GitHub/Vercel next to index.html
-        const hostedCandidates = [
-          { url: './countdown.mp3', label: 'countdown.mp3' },
-          {
-            url: encodeURI('./ElevenLabs_2027-01-01T07_06_59_mw_drill-sergeant_The Classic Hard-Nosed Sergeant_gen_s50_sim75_v4.mp3'),
-            label: 'Drill Sergeant'
-          }
-        ];
-
-        for (const candidate of hostedCandidates) {
-          try {
-            const res = await fetch(candidate.url, { cache: 'no-cache' });
-            const contentType = res.headers.get('content-type') || '';
-            if (res.ok && !contentType.includes('text/html')) {
-              const buf = await res.arrayBuffer();
-              if (buf && buf.byteLength > 1024) {
-                setCustomAudioBuffer(buf, candidate.label);
-                return;
-              }
-            }
-          } catch (e) {}
-        }
-
-        // 2. Fallback: previously uploaded clip saved in browser storage (IndexedDB)
-        const saved = await loadAudioFromDB();
-        if (saved && saved.buffer) {
-          setCustomAudioBuffer(saved.buffer, saved.name);
-        }
       }
 
       // =====================================================
@@ -2291,24 +2215,6 @@
         customAudioName = '';
         await clearAudioFromDB();
         updateCustomAudioUI(false);
-      });
-
-      customAudioTestBtn.addEventListener('click', () => {
-        ensureAudioCtx();
-        if (activeCountdownSource) {
-          stopCustomCountdownAudio();
-        } else {
-          playCustomCountdownAudio(prepDelaySec > 0 ? prepDelaySec : 10);
-        }
-      });
-
-      customAudioClearBtn.addEventListener('click', async () => {
-        stopCustomCountdownAudio();
-        customAudioRawBuffer = null;
-        customAudioDecoded = null;
-        customAudioName = '';
-        await clearAudioFromDB();
-        updateCustomAudioUI();
       });
 
       micToggleBtn.addEventListener('click', toggleMic);
