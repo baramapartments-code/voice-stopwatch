@@ -533,99 +533,236 @@
       'use strict';
 
       // =====================================================
-      // 1. DOM ELEMENT REFERENCES
+      // 4. CUSTOM COUNTDOWN AUDIO (HTML5 <audio> + IndexedDB)
       // =====================================================
-      const cameraToggleBtn = document.getElementById('camera-toggle-btn');
-      const cameraBtnIcon = document.getElementById('camera-btn-icon');
-      const wakeLockBtn = document.getElementById('wakelock-btn');
-      const wakeLockDot = document.getElementById('wakelock-dot');
-      const wakeLockText = document.getElementById('wakelock-text');
-      const soundBtn = document.getElementById('sound-btn');
-      const soundOnIcon = document.getElementById('sound-on-icon');
-      const soundOffIcon = document.getElementById('sound-off-icon');
-      const helpBtn = document.getElementById('help-btn');
+      const AUDIO_DB_NAME = 'voice_stopwatch_audio_db';
+      const AUDIO_STORE_NAME = 'clips';
+      const AUDIO_KEY = 'countdown_10s';
 
-      const alertBanner = document.getElementById('alert-banner');
-      const alertText = document.getElementById('alert-text');
-      const alertClose = document.getElementById('alert-close');
+      // Use native HTML5 <audio> so iOS plays it reliably even when the silent switch is ON
+      const countdownAudioEl = new Audio();
+      countdownAudioEl.preload = 'auto';
+      countdownAudioEl.playsInline = true;
 
-      const cameraPanel = document.getElementById('camera-panel');
-      const cameraPreview = document.getElementById('camera-preview');
-      const recBadge = document.getElementById('rec-badge');
-      const recTimer = document.getElementById('rec-timer');
-      const flipCameraBtn = document.getElementById('flip-camera-btn');
-      const closeCameraBtn = document.getElementById('close-camera-btn');
-      const lastClipBtn = document.getElementById('last-clip-btn');
-      const autoSyncToggle = document.getElementById('auto-sync-toggle');
-      const snapshotBtn = document.getElementById('snapshot-btn');
-      const manualRecBtn = document.getElementById('manual-rec-btn');
-      const manualRecDot = document.getElementById('manual-rec-dot');
-      const manualRecLabel = document.getElementById('manual-rec-label');
+      let customAudioReady = false;
+      let customAudioObjectUrl = null;
+      let customAudioName = '';
+      let customAudioPlaying = false;
+      let customAudioUnlocked = false;
+      let customAudioInitPromise = null;
 
-      const stateDot = document.getElementById('state-dot');
-      const stateLabel = document.getElementById('state-label');
-      const clockReadout = document.getElementById('clock-readout');
-      const clockHours = document.getElementById('clock-hours');
-      const clockMain = document.getElementById('clock-main');
-      const clockCs = document.getElementById('clock-cs');
-      const countdownDisplay = document.getElementById('countdown-display');
-      const countdownNumber = document.getElementById('countdown-number');
-      const delayBtns = document.querySelectorAll('.delay-btn');
-      const customAudioDot = document.getElementById('custom-audio-dot');
-      const customAudioStatus = document.getElementById('custom-audio-status');
-      const countdownAudioInput = document.getElementById('countdown-audio-input');
-      const customAudioUploadBtn = document.getElementById('custom-audio-upload-btn');
-      const customAudioTestBtn = document.getElementById('custom-audio-test-btn');
-      const customAudioClearBtn = document.getElementById('custom-audio-clear-btn');
+      countdownAudioEl.addEventListener('ended', () => {
+        customAudioPlaying = false;
+      });
+      countdownAudioEl.addEventListener('pause', () => {
+        customAudioPlaying = false;
+      });
 
-      const primaryBtn = document.getElementById('primary-btn');
-      const primaryIconPlay = document.getElementById('primary-icon-play');
-      const primaryIconPause = document.getElementById('primary-icon-pause');
-      const primaryLabel = document.getElementById('primary-label');
-      const secondaryBtn = document.getElementById('secondary-btn');
-      const secondaryLabel = document.getElementById('secondary-label');
+      function openAudioDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) {
+            reject(new Error('IndexedDB unavailable'));
+            return;
+          }
+          const req = indexedDB.open(AUDIO_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(AUDIO_STORE_NAME)) {
+              db.createObjectStore(AUDIO_STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-      const micToggleBtn = document.getElementById('mic-toggle-btn');
-      const micBtnLabel = document.getElementById('mic-btn-label');
-      const micEq = document.getElementById('mic-eq');
-      const transcriptLine = document.getElementById('transcript-line');
-      const cmdBadge = document.getElementById('cmd-badge');
+      async function saveAudioToDB(arrayBuffer, name, mimeType) {
+        try {
+          const db = await openAudioDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
+            tx.objectStore(AUDIO_STORE_NAME).put(
+              { buffer: arrayBuffer, name, mimeType: mimeType || 'audio/mpeg' },
+              AUDIO_KEY
+            );
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
 
-      const restCard = document.getElementById('rest-card');
-      const restDot = document.getElementById('rest-dot');
-      const restStatus = document.getElementById('rest-status');
-      const restDisplay = document.getElementById('rest-display');
-      const restProgressBar = document.getElementById('rest-progress-bar');
-      const restPresetBtns = document.querySelectorAll('.rest-preset-btn');
-      const restToggleBtn = document.getElementById('rest-toggle-btn');
-      const restToggleLabel = document.getElementById('rest-toggle-label');
-      const restAddBtn = document.getElementById('rest-add-btn');
-      const restResetBtn = document.getElementById('rest-reset-btn');
+      async function loadAudioFromDB() {
+        try {
+          const db = await openAudioDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(AUDIO_STORE_NAME, 'readonly');
+            const req = tx.objectStore(AUDIO_STORE_NAME).get(AUDIO_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (e) {
+          return null;
+        }
+      }
 
-      const lapsCard = document.getElementById('laps-card');
-      const lapsList = document.getElementById('laps-list');
+      async function clearAudioFromDB() {
+        try {
+          const db = await openAudioDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
+            tx.objectStore(AUDIO_STORE_NAME).delete(AUDIO_KEY);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
 
-      const helpModal = document.getElementById('help-modal');
-      const helpCloseBtn = document.getElementById('help-close-btn');
+      function updateCustomAudioUI(notFoundHint) {
+        if (customAudioReady) {
+          customAudioDot.className = 'w-2 h-2 rounded-full bg-[#10B981] shrink-0 transition-colors';
+          customAudioStatus.textContent = `קול ספירה: ${customAudioName || 'קול מותאם'}`;
+          customAudioStatus.classList.remove('text-slate-400', 'text-[#F59E0B]');
+          customAudioStatus.classList.add('text-[#10B981]');
+          customAudioUploadBtn.textContent = 'החלף';
+          customAudioTestBtn.classList.remove('hidden');
+          customAudioClearBtn.classList.remove('hidden');
+        } else {
+          customAudioDot.className = `w-2 h-2 rounded-full ${notFoundHint ? 'bg-[#F59E0B]' : 'bg-slate-500'} shrink-0 transition-colors`;
+          customAudioStatus.textContent = notFoundHint
+            ? 'קובץ countdown.mp3 לא נמצא — טען ידנית'
+            : 'קול ספירה: צפצוף ברירת מחדל';
+          customAudioStatus.classList.remove('text-[#10B981]');
+          customAudioStatus.classList.toggle('text-[#F59E0B]', !!notFoundHint);
+          customAudioStatus.classList.toggle('text-slate-400', !notFoundHint);
+          customAudioUploadBtn.textContent = 'טען קול';
+          customAudioTestBtn.classList.add('hidden');
+          customAudioClearBtn.classList.add('hidden');
+        }
+      }
 
-      const reviewModal = document.getElementById('review-modal');
-      const reviewTitle = document.getElementById('review-title');
-      const reviewCloseBtn = document.getElementById('review-close-btn');
-      const reviewVideo = document.getElementById('review-video');
-      const reviewImage = document.getElementById('review-image');
-      const speedControls = document.getElementById('speed-controls');
-      const speedBtns = document.querySelectorAll('.speed-btn');
-      const reviewShareBtn = document.getElementById('review-share-btn');
-      const reviewDoneBtn = document.getElementById('review-done-btn');
+      function setCustomAudioFromBlob(blob, name) {
+        stopCustomCountdownAudio();
+        if (customAudioObjectUrl) {
+          URL.revokeObjectURL(customAudioObjectUrl);
+        }
+        customAudioObjectUrl = URL.createObjectURL(blob);
+        countdownAudioEl.src = customAudioObjectUrl;
+        countdownAudioEl.load();
+        customAudioReady = true;
+        customAudioName = name || 'קול מותאם';
+        updateCustomAudioUI(false);
+      }
 
-      // =====================================================
-      // 2. ALERT & FEEDBACK HELPERS
-      // =====================================================
-      let cmdBadgeTimer = null;
+      // Unlock HTML5 <audio> on iOS during a direct user gesture so voice triggers can also play it
+      function unlockCustomCountdownAudio() {
+        if (!customAudioReady || customAudioUnlocked || customAudioPlaying) return;
+        try {
+          countdownAudioEl.muted = true;
+          const p = countdownAudioEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              countdownAudioEl.pause();
+              countdownAudioEl.currentTime = 0;
+              countdownAudioEl.muted = false;
+              customAudioUnlocked = true;
+            }).catch(() => {
+              countdownAudioEl.muted = false;
+            });
+          } else {
+            countdownAudioEl.pause();
+            countdownAudioEl.currentTime = 0;
+            countdownAudioEl.muted = false;
+            customAudioUnlocked = true;
+          }
+        } catch (e) {
+          countdownAudioEl.muted = false;
+        }
+      }
 
-      function showAlert(msg) {
-        alertText.textContent = msg;
-        alertBanner.classList.remove('hidden');
+      function stopCustomCountdownAudio() {
+        try {
+          countdownAudioEl.pause();
+          countdownAudioEl.currentTime = 0;
+        } catch (e) {}
+        customAudioPlaying = false;
+      }
+
+      function playCustomCountdownAudio(seconds) {
+        if (!soundEnabled || !customAudioReady) return false;
+        try {
+          countdownAudioEl.muted = false;
+          countdownAudioEl.volume = 1;
+          countdownAudioEl.pause();
+
+          // Jump to the matching second in the 10..1 GO GO GO! clip (supports 10s, 5s, 3s)
+          const targetSec = typeof seconds === 'number' && seconds > 0 ? seconds : 10;
+          const dur = isFinite(countdownAudioEl.duration) && countdownAudioEl.duration > 1
+            ? countdownAudioEl.duration
+            : 11.5;
+          const countdownSpan = Math.min(10, Math.max(0, dur - 1.2));
+          const offset = targetSec >= 10
+            ? 0
+            : Math.max(0, Math.min(dur - 1, countdownSpan * ((10 - targetSec) / 10)));
+
+          try {
+            countdownAudioEl.currentTime = offset;
+          } catch (e) {}
+
+          const playPromise = countdownAudioEl.play();
+          customAudioPlaying = true;
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              customAudioPlaying = false;
+              // Fallback beep if iOS blocks playback
+              playBeep(targetSec <= 3 ? 'countdown-final' : 'countdown');
+            });
+          }
+          return true;
+        } catch (e) {
+          customAudioPlaying = false;
+          return false;
+        }
+      }
+
+      async function initCustomCountdownAudio() {
+        // 1. Prioritize audio file hosted in GitHub/Vercel next to index.html (check case variations too)
+        const hostedCandidates = [
+          { url: './countdown.mp3', label: 'countdown.mp3' },
+          { url: './Countdown.mp3', label: 'Countdown.mp3' },
+          { url: './countdown.MP3', label: 'countdown.MP3' },
+          { url: './countdown.m4a', label: 'countdown.m4a' },
+          { url: './countdown.wav', label: 'countdown.wav' },
+          {
+            url: encodeURI('./ElevenLabs_2027-01-01T07_06_59_mw_drill-sergeant_The Classic Hard-Nosed Sergeant_gen_s50_sim75_v4.mp3'),
+            label: 'Drill Sergeant'
+          }
+        ];
+
+        for (const candidate of hostedCandidates) {
+          try {
+            const res = await fetch(candidate.url, { cache: 'no-cache' });
+            const contentType = (res.headers.get('content-type') || '').toLowerCase();
+            if (res.ok && !contentType.includes('text/html')) {
+              const blob = await res.blob();
+              if (blob && blob.size > 1024) {
+                setCustomAudioFromBlob(blob, candidate.label);
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+
+        // 2. Fallback: previously uploaded clip saved in browser storage (IndexedDB)
+        const saved = await loadAudioFromDB();
+        if (saved && saved.buffer) {
+          const blob = new Blob([saved.buffer], { type: saved.mimeType || 'audio/mpeg' });
+          setCustomAudioFromBlob(blob, saved.name);
+          return;
+        }
+
+        // Show subtle hint if running on hosted site (http/https) and file wasn't found
+        const isHosted = location.protocol === 'https:' || location.protocol === 'http:';
+        updateCustomAudioUI(isHosted);
       }
 
       function hideAlert() {
@@ -1213,11 +1350,11 @@
           updateControlsUI();
           syncWakeLock();
 
-          const useCustomClip = !!customAudioRawBuffer && soundEnabled;
-          if (useCustomClip) {
-            // Play the custom drill-sergeant clip starting from the selected seconds (10s / 5s / 3s)
-            playCustomCountdownAudio(prepDelaySec);
-          } else {
+          let useCustomClip = false;
+          if (customAudioReady && soundEnabled) {
+            useCustomClip = playCustomCountdownAudio(prepDelaySec);
+          }
+          if (!useCustomClip) {
             // Fallback beeps only (robotic TTS removed)
             playBeep(countdownRemaining <= 3 ? 'countdown-final' : 'countdown');
           }
@@ -2009,6 +2146,7 @@
 
       function toggleMic() {
         ensureAudioCtx();
+        unlockCustomCountdownAudio();
         if (!recognition) {
           recognition = createRecognition();
           if (!recognition) return;
@@ -2121,14 +2259,38 @@
         if (!file) return;
         try {
           const buf = await file.arrayBuffer();
-          setCustomAudioBuffer(buf, file.name);
-          await saveAudioToDB(buf, file.name);
+          const mime = file.type || 'audio/mpeg';
+          const blob = new Blob([buf], { type: mime });
+          setCustomAudioFromBlob(blob, file.name);
+          await saveAudioToDB(buf, file.name, mime);
           flashCommandBadge('קול הספירה נשמר');
         } catch (err) {
           showAlert('לא ניתן לטעון את קובץ השמע שנבחר.');
         } finally {
           countdownAudioInput.value = '';
         }
+      });
+
+      customAudioTestBtn.addEventListener('click', () => {
+        ensureAudioCtx();
+        if (customAudioPlaying) {
+          stopCustomCountdownAudio();
+        } else {
+          playCustomCountdownAudio(prepDelaySec > 0 ? prepDelaySec : 10);
+        }
+      });
+
+      customAudioClearBtn.addEventListener('click', async () => {
+        stopCustomCountdownAudio();
+        if (customAudioObjectUrl) {
+          URL.revokeObjectURL(customAudioObjectUrl);
+          customAudioObjectUrl = null;
+        }
+        countdownAudioEl.removeAttribute('src');
+        customAudioReady = false;
+        customAudioName = '';
+        await clearAudioFromDB();
+        updateCustomAudioUI(false);
       });
 
       customAudioTestBtn.addEventListener('click', () => {
